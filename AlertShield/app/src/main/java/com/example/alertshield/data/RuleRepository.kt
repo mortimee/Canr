@@ -34,6 +34,9 @@ data class CustomAppEntry(
 object RuleRepository {
     private const val PREFS_NAME = "alert_shield_prefs"
     private const val KEY_SHIELD_ENABLED = "shield_enabled"
+    private const val KEY_LOCK_SCREEN_LAUNCH = "lock_screen_launch_enabled"
+    private const val KEY_ANTI_SPY_ENABLED = "anti_spy_enabled"
+    private const val KEY_HIDE_RECENTS_ENABLED = "hide_recents_enabled"
     private const val KEY_BLOCKED_PACKAGES = "blocked_packages"
     private const val KEY_LOGS = "blocked_logs"
     private const val KEY_CUSTOM_APPS = "custom_apps"
@@ -56,6 +59,15 @@ object RuleRepository {
     private val _isShieldEnabled = MutableStateFlow(true)
     val isShieldEnabled: StateFlow<Boolean> = _isShieldEnabled.asStateFlow()
 
+    private val _lockScreenLaunchEnabled = MutableStateFlow(true)
+    val lockScreenLaunchEnabled: StateFlow<Boolean> = _lockScreenLaunchEnabled.asStateFlow()
+
+    private val _antiSpyEnabled = MutableStateFlow(true)
+    val antiSpyEnabled: StateFlow<Boolean> = _antiSpyEnabled.asStateFlow()
+
+    private val _hideFromRecentsEnabled = MutableStateFlow(true)
+    val hideFromRecentsEnabled: StateFlow<Boolean> = _hideFromRecentsEnabled.asStateFlow()
+
     private val _blockedPackages = MutableStateFlow<Set<String>>(emptySet())
     val blockedPackages: StateFlow<Set<String>> = _blockedPackages.asStateFlow()
 
@@ -72,6 +84,9 @@ object RuleRepository {
         if (initialized) return
         val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         _isShieldEnabled.value = prefs.getBoolean(KEY_SHIELD_ENABLED, true)
+        _lockScreenLaunchEnabled.value = prefs.getBoolean(KEY_LOCK_SCREEN_LAUNCH, true)
+        _antiSpyEnabled.value = prefs.getBoolean(KEY_ANTI_SPY_ENABLED, true)
+        _hideFromRecentsEnabled.value = prefs.getBoolean(KEY_HIDE_RECENTS_ENABLED, true)
         _blockedPackages.value =
             prefs.getStringSet(KEY_BLOCKED_PACKAGES, defaultBlockedPackages)?.toSet()
                 ?: defaultBlockedPackages
@@ -85,6 +100,27 @@ object RuleRepository {
         _isShieldEnabled.value = enabled
         context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .edit().putBoolean(KEY_SHIELD_ENABLED, enabled).apply()
+    }
+
+    fun setLockScreenLaunchEnabled(context: Context, enabled: Boolean) {
+        init(context)
+        _lockScreenLaunchEnabled.value = enabled
+        context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit().putBoolean(KEY_LOCK_SCREEN_LAUNCH, enabled).apply()
+    }
+
+    fun setAntiSpyEnabled(context: Context, enabled: Boolean) {
+        init(context)
+        _antiSpyEnabled.value = enabled
+        context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit().putBoolean(KEY_ANTI_SPY_ENABLED, enabled).apply()
+    }
+
+    fun setHideFromRecentsEnabled(context: Context, enabled: Boolean) {
+        init(context)
+        _hideFromRecentsEnabled.value = enabled
+        context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit().putBoolean(KEY_HIDE_RECENTS_ENABLED, enabled).apply()
     }
 
     fun togglePackageBlock(context: Context, packageName: String) {

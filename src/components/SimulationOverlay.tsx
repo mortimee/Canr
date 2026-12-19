@@ -28,9 +28,11 @@ export function SimulationOverlay({
         ? 'Enable Notification Guard'
         : result.actionHint === 'enable-access'
           ? 'Enable Screen Guard'
-          : result.actionHint === 'block-app'
-            ? `Block ${result.app.appName}`
-            : '';
+          : result.actionHint === 'enable-antispy'
+            ? 'Enable Anti-Spy Shield'
+            : result.actionHint === 'block-app'
+              ? `Block ${result.app.appName}`
+              : '';
 
   return (
     <div

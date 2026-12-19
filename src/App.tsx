@@ -4,6 +4,7 @@ import {
   AlertType,
   AppPermissionOverride,
   AuditedApp,
+  GuardSetupId,
   PersistedShieldState,
   SimulationResult,
   TabId,
@@ -35,7 +36,7 @@ export default function App() {
     focus: 'fsi' | 'overlay' | 'info';
   } | null>(null);
   const [showAddApp, setShowAddApp] = useState(false);
-  const [guardSetup, setGuardSetup] = useState<'notif' | 'access' | null>(null);
+  const [guardSetup, setGuardSetup] = useState<GuardSetupId | null>(null);
   const [simResult, setSimResult] = useState<SimulationResult | null>(null);
 
   useEffect(() => {
@@ -55,11 +56,30 @@ export default function App() {
     setState((prev) => ({ ...prev, shieldEnabled: enabled }));
   };
 
-  const handleToggleGuard = (guard: 'notif' | 'access', enabled: boolean) => {
+  const handleToggleGuard = (guard: GuardSetupId, enabled: boolean) => {
     setState((prev) => ({
       ...prev,
       notifGuardEnabled: guard === 'notif' ? enabled : prev.notifGuardEnabled,
       accessGuardEnabled: guard === 'access' ? enabled : prev.accessGuardEnabled,
+      overlayPermissionEnabled:
+        guard === 'overlay' ? enabled : prev.overlayPermissionEnabled,
+      writeSettingsEnabled:
+        guard === 'writeSettings' ? enabled : prev.writeSettingsEnabled,
+      usageAccessEnabled: guard === 'usage' ? enabled : prev.usageAccessEnabled,
+    }));
+  };
+
+  const handleTogglePolicy = (
+    policy: 'lockScreen' | 'antiSpy' | 'hideRecents',
+    enabled: boolean,
+  ) => {
+    setState((prev) => ({
+      ...prev,
+      lockScreenLaunchEnabled:
+        policy === 'lockScreen' ? enabled : prev.lockScreenLaunchEnabled,
+      antiSpyEnabled: policy === 'antiSpy' ? enabled : prev.antiSpyEnabled,
+      hideFromRecentsEnabled:
+        policy === 'hideRecents' ? enabled : prev.hideFromRecentsEnabled,
     }));
   };
 
@@ -146,6 +166,8 @@ export default function App() {
       handleToggleGuard('notif', true);
     } else if (result.actionHint === 'enable-access') {
       handleToggleGuard('access', true);
+    } else if (result.actionHint === 'enable-antispy') {
+      handleTogglePolicy('antiSpy', true);
     } else if (result.actionHint === 'block-app') {
       handleToggleBlock(result.app.packageName);
     }
@@ -264,12 +286,19 @@ export default function App() {
               shieldEnabled={state.shieldEnabled}
               notifGuardEnabled={state.notifGuardEnabled}
               accessGuardEnabled={state.accessGuardEnabled}
+              overlayPermissionEnabled={state.overlayPermissionEnabled}
+              writeSettingsEnabled={state.writeSettingsEnabled}
+              usageAccessEnabled={state.usageAccessEnabled}
+              lockScreenLaunchEnabled={state.lockScreenLaunchEnabled}
+              antiSpyEnabled={state.antiSpyEnabled}
+              hideFromRecentsEnabled={state.hideFromRecentsEnabled}
               blockedPackages={state.blockedPackages}
               logs={state.logs}
               apps={allApps}
               onToggleShield={handleToggleShield}
               onOpenGuardSetup={(guard) => setGuardSetup(guard)}
               onToggleGuard={handleToggleGuard}
+              onTogglePolicy={handleTogglePolicy}
               onSimulateAlert={handleSimulateAlert}
               onNavigateTab={(tab) => setActiveTab(tab)}
             />

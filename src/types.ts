@@ -1,7 +1,10 @@
 export type AlertType =
   | 'Full-Screen Notification'
   | 'Fullscreen Overlay'
-  | 'Screen Takeover';
+  | 'Screen Takeover'
+  | 'Activity Spy Attempt';
+
+export type GuardSetupId = 'notif' | 'access' | 'overlay' | 'writeSettings' | 'usage';
 
 export type TabId = 'shield' | 'apps' | 'logs' | 'android';
 
@@ -41,7 +44,14 @@ export interface SimulationResult {
   fromLauncher: boolean;
   intercepted: boolean;
   reason: string;
-  actionHint?: 'enable-shield' | 'enable-notif' | 'enable-access' | 'block-app' | 'protected' | 'launcher';
+  actionHint?:
+    | 'enable-shield'
+    | 'enable-notif'
+    | 'enable-access'
+    | 'enable-antispy'
+    | 'block-app'
+    | 'protected'
+    | 'launcher';
   timestamp: number;
 }
 
@@ -55,6 +65,12 @@ export interface PersistedShieldState {
   shieldEnabled: boolean;
   notifGuardEnabled: boolean;
   accessGuardEnabled: boolean;
+  overlayPermissionEnabled: boolean;
+  writeSettingsEnabled: boolean;
+  usageAccessEnabled: boolean;
+  lockScreenLaunchEnabled: boolean;
+  antiSpyEnabled: boolean;
+  hideFromRecentsEnabled: boolean;
   blockedPackages: string[];
   logs: BlockedEvent[];
   customApps: AuditedApp[];

@@ -84,12 +84,14 @@ export function AndroidProjectView() {
               Complete Android Studio Project
             </h3>
             <p className="mt-1 text-sm text-slate-700 max-w-2xl">
-              Download the ready-to-build native Kotlin &amp; Compose project (including launcher icons, theme resources,{' '}
-              <span className="font-mono text-xs text-slate-900">Device Service</span>{' '}
-              in the default list, an in-app Add Package dialog, and a GitHub Actions workflow to compile the APK automatically).
+              Download the rebuilt v1.1 native Kotlin &amp; Compose project with screen activity control,{' '}
+              <span className="font-mono text-xs text-slate-900">SYSTEM_ALERT_WINDOW</span>,{' '}
+              <span className="font-mono text-xs text-slate-900">WRITE_SETTINGS</span>, lock-screen launch, and Anti-Spy hardening ({' '}
+              <span className="font-mono text-xs text-slate-900">FLAG_SECURE</span>,{' '}
+              <span className="font-mono text-xs text-slate-900">HIDE_OVERLAY_WINDOWS</span>, and backup exclusion).
             </p>
             <p className="mt-2 text-xs text-slate-600 tabular-nums">
-              {ANDROID_PROJECT_FILES.length} files · Min SDK 26 · Target SDK 35 · Gradle 8.9
+              {ANDROID_PROJECT_FILES.length} files · v1.1 · Min SDK 26 · Target SDK 35 · Gradle 8.9
             </p>
           </div>
 

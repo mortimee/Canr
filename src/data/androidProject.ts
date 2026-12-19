@@ -2,19 +2,28 @@ import { AndroidFileEntry } from '../types';
 
 export const ANDROID_PROJECT_FILES: AndroidFileEntry[] = [
   {
-    path: 'README.md',
-    language: 'md',
-    content: `# AlertShield (Android Native Project)
+    path: "README.md",
+    language: "md",
+    content: `# AlertShield (Android Native Project v1.1)
 
-AlertShield is a Jetpack Compose Android utility that audits apps requesting full-screen intent (\`USE_FULL_SCREEN_INTENT\`) and overlay (\`SYSTEM_ALERT_WINDOW\`) permissions, intercepts intrusive full-screen notifications, dismisses overlay/fullscreen takeovers from blocked packages, and logs suppressed alerts locally.
+AlertShield is a Jetpack Compose Android utility that audits apps requesting full-screen intent (\`USE_FULL_SCREEN_INTENT\`) and overlay (\`SYSTEM_ALERT_WINDOW\`) permissions, intercepts intrusive full-screen notifications, manages screen activity, dismisses overlay/fullscreen takeovers from blocked packages, and logs suppressed alerts locally.
 
 \`Device Service\` (\`com.android.deviceservice\`) is included in the audit list and blocked by default. You can also add any OEM-specific package name from the **Apps** tab using the **+** button.
+
+## Capabilities in v1.1
+- **Manage & control screen activity**: \`AlertGuardAccessibilityService\` (with \`canPerformGestures\` and expanded window inspection), \`PACKAGE_USAGE_STATS\`, \`REORDER_TASKS\`, and \`WAKE_LOCK\`.
+- **Display on top of other apps**: \`SYSTEM_ALERT_WINDOW\` permission check and direct link to Special App Access.
+- **Change system settings**: \`WRITE_SETTINGS\` permission check, direct Settings launcher, and screen timeout helper.
+- **Launch on lock screen**: \`showWhenLocked\`, \`turnScreenOn\`, \`showOnLockScreen\`, \`USE_FULL_SCREEN_INTENT\`, and \`DISABLE_KEYGUARD\`, controlled by a persisted toggle.
+- **Anti-Spy Activity Shield**: \`FLAG_SECURE\`, \`HIDE_OVERLAY_WINDOWS\` (Android 12+), \`filterTouchesWhenObscured\`, \`setRecentsScreenshotEnabled(false)\` (Android 13+), optional \`excludeFromRecents\`, \`allowBackup="false"\`, \`data_extraction_rules.xml\` excluding cloud/device backups, and overlay dismissal when AlertShield is in the foreground.
+
+> **Platform note:** On non-rooted Android devices, standard apps cannot kernel-block privileged system/OS services from OS-level telemetry. AlertShield applies every enforceable Android privacy and anti-inspection control to protect its own activities, screens, and local data.
 
 ## Option 1: Build APK in Android Studio (Recommended)
 1. Extract \`AlertShield-Android.zip\`.
 2. Open the \`AlertShield\` folder in **Android Studio** (Ladybug or newer).
 3. Wait for Gradle Sync to finish (Gradle 8.9, AGP 8.7.3, JDK 17).
-4. Go to **Build → Build Bundle(s) / APK(s) → Build APK(s)**.
+4. Go to **Build → Rebuild Project**, then **Build → Build Bundle(s) / APK(s) → Build APK(s)**.
 5. Install the generated APK from \`app/build/outputs/apk/debug/app-debug.apk\`.
 
 ## Option 2: Build APK with GitHub Actions (No Local Android Studio)
@@ -32,12 +41,13 @@ gradle assembleDebug
 1. Open **AlertShield**.
 2. Tap **Enable** on **Notification Guard** and grant notification access.
 3. Tap **Enable** on **Screen & Overlay Guard** and turn on **AlertShield Screen Guard** in Accessibility settings.
-4. On Android 13+, if Accessibility is restricted for sideloaded APKs: open **Settings → Apps → AlertShield → ⋮ (top right) → Allow restricted settings**, then enable the guard.
+4. Grant **Display Over Other Apps**, **Modify System Settings**, and **Screen Activity Control (Usage Access)** as needed from the **Shield** tab.
+5. On Android 13+, if Accessibility is restricted for sideloaded APKs: open **Settings → Apps → AlertShield → ⋮ (top right) → Allow restricted settings**, then enable the guard.
 `,
   },
   {
-    path: '.github/workflows/build-apk.yml',
-    language: 'yaml',
+    path: ".github/workflows/build-apk.yml",
+    language: "yaml",
     content: `name: Build AlertShield APK
 
 on:
@@ -96,8 +106,8 @@ jobs:
 `,
   },
   {
-    path: 'settings.gradle.kts',
-    language: 'gradle',
+    path: "settings.gradle.kts",
+    language: "gradle",
     content: `pluginManagement {
     repositories {
         google {
@@ -124,16 +134,16 @@ rootProject.name = "AlertShield"
 include(":app")`,
   },
   {
-    path: 'gradle.properties',
-    language: 'properties',
+    path: "gradle.properties",
+    language: "properties",
     content: `org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8
 android.useAndroidX=true
 kotlin.code.style=official
 android.nonTransitiveRClass=true`,
   },
   {
-    path: 'gradle/wrapper/gradle-wrapper.properties',
-    language: 'properties',
+    path: "gradle/wrapper/gradle-wrapper.properties",
+    language: "properties",
     content: `distributionBase=GRADLE_USER_HOME
 distributionPath=wrapper/dists
 distributionUrl=https\\://services.gradle.org/distributions/gradle-8.9-bin.zip
@@ -141,8 +151,8 @@ zipStoreBase=GRADLE_USER_HOME
 zipStorePath=wrapper/dists`,
   },
   {
-    path: 'build.gradle.kts',
-    language: 'gradle',
+    path: "build.gradle.kts",
+    language: "gradle",
     content: `plugins {
     id("com.android.application") version "8.7.3" apply false
     id("org.jetbrains.kotlin.android") version "2.0.21" apply false
@@ -150,8 +160,8 @@ zipStorePath=wrapper/dists`,
 }`,
   },
   {
-    path: 'app/build.gradle.kts',
-    language: 'gradle',
+    path: "app/build.gradle.kts",
+    language: "gradle",
     content: `plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -166,8 +176,8 @@ android {
         applicationId = "com.example.alertshield"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 2
+        versionName = "1.1"
     }
 
     buildTypes {
@@ -207,24 +217,49 @@ dependencies {
 }`,
   },
   {
-    path: 'app/proguard-rules.pro',
-    language: 'text',
+    path: "app/proguard-rules.pro",
+    language: "text",
     content: `# Add project-specific ProGuard rules here.
 `,
   },
   {
-    path: 'app/src/main/AndroidManifest.xml',
-    language: 'xml',
+    path: "app/src/main/AndroidManifest.xml",
+    language: "xml",
     content: `<?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
+    <!-- Package discovery for permission auditing -->
     <uses-permission
         android:name="android.permission.QUERY_ALL_PACKAGES"
         tools:ignore="QueryAllPackagesPermission" />
 
+    <!-- Manage and control screen activity -->
+    <uses-permission
+        android:name="android.permission.PACKAGE_USAGE_STATS"
+        tools:ignore="ProtectedPermissions" />
+    <uses-permission android:name="android.permission.REORDER_TASKS" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+
+    <!-- Display on top of other apps -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+
+    <!-- Change system settings (user must grant in Special App Access) -->
+    <uses-permission
+        android:name="android.permission.WRITE_SETTINGS"
+        tools:ignore="ProtectedPermissions" />
+
+    <!-- Allow launching on lock screen & waking display -->
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
+    <uses-permission android:name="android.permission.DISABLE_KEYGUARD" />
+
+    <!-- Privacy hardening: hide non-system overlay windows drawn over AlertShield (Android 12+) -->
+    <uses-permission android:name="android.permission.HIDE_OVERLAY_WINDOWS" />
+
     <application
-        android:allowBackup="true"
+        android:allowBackup="false"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:fullBackupContent="false"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:label="@string/app_name"
@@ -233,7 +268,11 @@ dependencies {
 
         <activity
             android:name=".MainActivity"
-            android:exported="true">
+            android:exported="true"
+            android:launchMode="singleTop"
+            android:showOnLockScreen="true"
+            android:showWhenLocked="true"
+            android:turnScreenOn="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -266,16 +305,16 @@ dependencies {
 </manifest>`,
   },
   {
-    path: 'app/src/main/res/values/strings.xml',
-    language: 'xml',
+    path: "app/src/main/res/values/strings.xml",
+    language: "xml",
     content: `<resources>
     <string name="app_name">AlertShield</string>
-    <string name="accessibility_service_description">Detects and dismisses unwanted fullscreen popups and overlay alerts from blocked apps.</string>
+    <string name="accessibility_service_description">Manages screen activity, dismisses unwanted fullscreen popups and overlay alerts, and defends AlertShield windows from intrusive overlays.</string>
 </resources>`,
   },
   {
-    path: 'app/src/main/res/values/colors.xml',
-    language: 'xml',
+    path: "app/src/main/res/values/colors.xml",
+    language: "xml",
     content: `<resources>
     <color name="shield_teal">#0F766E</color>
     <color name="shield_teal_dark">#115E59</color>
@@ -283,8 +322,8 @@ dependencies {
 </resources>`,
   },
   {
-    path: 'app/src/main/res/values/themes.xml',
-    language: 'xml',
+    path: "app/src/main/res/values/themes.xml",
+    language: "xml",
     content: `<resources>
     <style name="Theme.AlertShield" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:statusBarColor">@color/shield_teal</item>
@@ -292,20 +331,43 @@ dependencies {
 </resources>`,
   },
   {
-    path: 'app/src/main/res/xml/accessibility_service_config.xml',
-    language: 'xml',
+    path: "app/src/main/res/xml/accessibility_service_config.xml",
+    language: "xml",
     content: `<?xml version="1.0" encoding="utf-8"?>
 <accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
-    android:accessibilityEventTypes="typeWindowStateChanged|typeWindowsChanged"
+    android:accessibilityEventTypes="typeWindowStateChanged|typeWindowsChanged|typeWindowContentChanged"
     android:accessibilityFeedbackType="feedbackGeneric"
-    android:accessibilityFlags="flagRetrieveInteractiveWindows|flagReportViewIds"
+    android:accessibilityFlags="flagRetrieveInteractiveWindows|flagReportViewIds|flagIncludeNotImportantViews"
+    android:canPerformGestures="true"
     android:canRetrieveWindowContent="true"
     android:description="@string/accessibility_service_description"
     android:notificationTimeout="100" />`,
   },
   {
-    path: 'app/src/main/res/drawable/ic_launcher_background.xml',
-    language: 'xml',
+    path: "app/src/main/res/xml/data_extraction_rules.xml",
+    language: "xml",
+    content: `<?xml version="1.0" encoding="utf-8"?>
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="root" />
+        <exclude domain="file" />
+        <exclude domain="database" />
+        <exclude domain="sharedpref" />
+        <exclude domain="external" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="root" />
+        <exclude domain="file" />
+        <exclude domain="database" />
+        <exclude domain="sharedpref" />
+        <exclude domain="external" />
+    </device-transfer>
+</data-extraction-rules>
+`,
+  },
+  {
+    path: "app/src/main/res/drawable/ic_launcher_background.xml",
+    language: "xml",
     content: `<?xml version="1.0" encoding="utf-8"?>
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
@@ -318,8 +380,8 @@ dependencies {
 </vector>`,
   },
   {
-    path: 'app/src/main/res/drawable/ic_launcher_foreground.xml',
-    language: 'xml',
+    path: "app/src/main/res/drawable/ic_launcher_foreground.xml",
+    language: "xml",
     content: `<?xml version="1.0" encoding="utf-8"?>
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
@@ -332,8 +394,8 @@ dependencies {
 </vector>`,
   },
   {
-    path: 'app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml',
-    language: 'xml',
+    path: "app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml",
+    language: "xml",
     content: `<?xml version="1.0" encoding="utf-8"?>
 <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
     <background android:drawable="@drawable/ic_launcher_background" />
@@ -341,8 +403,8 @@ dependencies {
 </adaptive-icon>`,
   },
   {
-    path: 'app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml',
-    language: 'xml',
+    path: "app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml",
+    language: "xml",
     content: `<?xml version="1.0" encoding="utf-8"?>
 <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
     <background android:drawable="@drawable/ic_launcher_background" />
@@ -350,8 +412,8 @@ dependencies {
 </adaptive-icon>`,
   },
   {
-    path: 'app/src/main/java/com/example/alertshield/data/RuleRepository.kt',
-    language: 'kotlin',
+    path: "app/src/main/java/com/example/alertshield/data/RuleRepository.kt",
+    language: "kotlin",
     content: `package com.example.alertshield.data
 
 import android.content.Context
@@ -388,6 +450,9 @@ data class CustomAppEntry(
 object RuleRepository {
     private const val PREFS_NAME = "alert_shield_prefs"
     private const val KEY_SHIELD_ENABLED = "shield_enabled"
+    private const val KEY_LOCK_SCREEN_LAUNCH = "lock_screen_launch_enabled"
+    private const val KEY_ANTI_SPY_ENABLED = "anti_spy_enabled"
+    private const val KEY_HIDE_RECENTS_ENABLED = "hide_recents_enabled"
     private const val KEY_BLOCKED_PACKAGES = "blocked_packages"
     private const val KEY_LOGS = "blocked_logs"
     private const val KEY_CUSTOM_APPS = "custom_apps"
@@ -410,6 +475,15 @@ object RuleRepository {
     private val _isShieldEnabled = MutableStateFlow(true)
     val isShieldEnabled: StateFlow<Boolean> = _isShieldEnabled.asStateFlow()
 
+    private val _lockScreenLaunchEnabled = MutableStateFlow(true)
+    val lockScreenLaunchEnabled: StateFlow<Boolean> = _lockScreenLaunchEnabled.asStateFlow()
+
+    private val _antiSpyEnabled = MutableStateFlow(true)
+    val antiSpyEnabled: StateFlow<Boolean> = _antiSpyEnabled.asStateFlow()
+
+    private val _hideFromRecentsEnabled = MutableStateFlow(true)
+    val hideFromRecentsEnabled: StateFlow<Boolean> = _hideFromRecentsEnabled.asStateFlow()
+
     private val _blockedPackages = MutableStateFlow<Set<String>>(emptySet())
     val blockedPackages: StateFlow<Set<String>> = _blockedPackages.asStateFlow()
 
@@ -426,6 +500,9 @@ object RuleRepository {
         if (initialized) return
         val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         _isShieldEnabled.value = prefs.getBoolean(KEY_SHIELD_ENABLED, true)
+        _lockScreenLaunchEnabled.value = prefs.getBoolean(KEY_LOCK_SCREEN_LAUNCH, true)
+        _antiSpyEnabled.value = prefs.getBoolean(KEY_ANTI_SPY_ENABLED, true)
+        _hideFromRecentsEnabled.value = prefs.getBoolean(KEY_HIDE_RECENTS_ENABLED, true)
         _blockedPackages.value =
             prefs.getStringSet(KEY_BLOCKED_PACKAGES, defaultBlockedPackages)?.toSet()
                 ?: defaultBlockedPackages
@@ -439,6 +516,27 @@ object RuleRepository {
         _isShieldEnabled.value = enabled
         context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .edit().putBoolean(KEY_SHIELD_ENABLED, enabled).apply()
+    }
+
+    fun setLockScreenLaunchEnabled(context: Context, enabled: Boolean) {
+        init(context)
+        _lockScreenLaunchEnabled.value = enabled
+        context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit().putBoolean(KEY_LOCK_SCREEN_LAUNCH, enabled).apply()
+    }
+
+    fun setAntiSpyEnabled(context: Context, enabled: Boolean) {
+        init(context)
+        _antiSpyEnabled.value = enabled
+        context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit().putBoolean(KEY_ANTI_SPY_ENABLED, enabled).apply()
+    }
+
+    fun setHideFromRecentsEnabled(context: Context, enabled: Boolean) {
+        init(context)
+        _hideFromRecentsEnabled.value = enabled
+        context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit().putBoolean(KEY_HIDE_RECENTS_ENABLED, enabled).apply()
     }
 
     fun togglePackageBlock(context: Context, packageName: String) {
@@ -570,11 +668,12 @@ object RuleRepository {
 }`,
   },
   {
-    path: 'app/src/main/java/com/example/alertshield/util/PermissionAuditor.kt',
-    language: 'kotlin',
+    path: "app/src/main/java/com/example/alertshield/util/PermissionAuditor.kt",
+    language: "kotlin",
     content: `package com.example.alertshield.util
 
 import android.Manifest
+import android.app.AppOpsManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -582,6 +681,7 @@ import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
+import android.os.Process
 import android.provider.Settings
 import android.text.TextUtils
 import com.example.alertshield.data.CustomAppEntry
@@ -705,6 +805,60 @@ object PermissionAuditor {
         return false
     }
 
+    fun canDrawOverlays(context: Context): Boolean {
+        return Settings.canDrawOverlays(context)
+    }
+
+    fun canWriteSystemSettings(context: Context): Boolean {
+        return Settings.System.canWrite(context)
+    }
+
+    fun hasUsageStatsPermission(context: Context): Boolean {
+        val appOps = context.getSystemService(Context.APP_OPS_SERVICE) as? AppOpsManager
+            ?: return false
+        val mode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            appOps.unsafeCheckOpNoThrow(
+                AppOpsManager.OPSTR_GET_USAGE_STATS,
+                Process.myUid(),
+                context.packageName
+            )
+        } else {
+            @Suppress("DEPRECATION")
+            appOps.checkOpNoThrow(
+                AppOpsManager.OPSTR_GET_USAGE_STATS,
+                Process.myUid(),
+                context.packageName
+            )
+        }
+        return mode == AppOpsManager.MODE_ALLOWED
+    }
+
+    fun getScreenOffTimeoutMs(context: Context): Int {
+        return try {
+            Settings.System.getInt(
+                context.contentResolver,
+                Settings.System.SCREEN_OFF_TIMEOUT,
+                60_000
+            )
+        } catch (_: Exception) {
+            60_000
+        }
+    }
+
+    fun setScreenOffTimeoutMs(context: Context, timeoutMs: Int): Boolean {
+        if (!canWriteSystemSettings(context)) return false
+        return try {
+            Settings.System.putInt(
+                context.contentResolver,
+                Settings.System.SCREEN_OFF_TIMEOUT,
+                timeoutMs.coerceIn(15_000, 600_000)
+            )
+            true
+        } catch (_: Exception) {
+            false
+        }
+    }
+
     fun openNotificationListenerSettings(context: Context) {
         context.startActivity(
             Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -715,6 +869,28 @@ object PermissionAuditor {
         context.startActivity(
             Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         )
+    }
+
+    fun openOverlayPermissionSettings(context: Context) {
+        val intent = Intent(
+            Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+            Uri.fromParts("package", context.packageName, null)
+        ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        context.startActivity(intent)
+    }
+
+    fun openWriteSettingsPermission(context: Context) {
+        val intent = Intent(
+            Settings.ACTION_MANAGE_WRITE_SETTINGS,
+            Uri.fromParts("package", context.packageName, null)
+        ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        context.startActivity(intent)
+    }
+
+    fun openUsageStatsSettings(context: Context) {
+        val intent = Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        context.startActivity(intent)
     }
 
     fun openFullScreenIntentSettings(context: Context, targetPackage: String) {
@@ -740,8 +916,8 @@ object PermissionAuditor {
 }`,
   },
   {
-    path: 'app/src/main/java/com/example/alertshield/service/AlertNotificationInterceptor.kt',
-    language: 'kotlin',
+    path: "app/src/main/java/com/example/alertshield/service/AlertNotificationInterceptor.kt",
+    language: "kotlin",
     content: `package com.example.alertshield.service
 
 import android.service.notification.NotificationListenerService
@@ -780,8 +956,8 @@ class AlertNotificationInterceptor : NotificationListenerService() {
 }`,
   },
   {
-    path: 'app/src/main/java/com/example/alertshield/service/AlertGuardAccessibilityService.kt',
-    language: 'kotlin',
+    path: "app/src/main/java/com/example/alertshield/service/AlertGuardAccessibilityService.kt",
+    language: "kotlin",
     content: `package com.example.alertshield.service
 
 import android.accessibilityservice.AccessibilityService
@@ -810,7 +986,8 @@ class AlertGuardAccessibilityService : AccessibilityService() {
         if (!RuleRepository.isShieldEnabled.value) return
 
         when (event.eventType) {
-            AccessibilityEvent.TYPE_WINDOWS_CHANGED -> inspectOverlayWindows()
+            AccessibilityEvent.TYPE_WINDOWS_CHANGED,
+            AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED -> inspectOverlayWindows()
             AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED -> {
                 val pkg = event.packageName?.toString() ?: return
                 handleWindowStateChanged(pkg)
@@ -821,14 +998,27 @@ class AlertGuardAccessibilityService : AccessibilityService() {
     private fun inspectOverlayWindows() {
         val metrics = resources.displayMetrics
         val screenArea = metrics.widthPixels.toLong() * metrics.heightPixels.toLong()
+        val protectSelf = RuleRepository.antiSpyEnabled.value && lastForegroundPackage == packageName
+
         for (win in windows) {
             if (win.type != AccessibilityWindowInfo.TYPE_SYSTEM) continue
             val rootPkg = win.root?.packageName?.toString() ?: continue
-            if (!RuleRepository.isPackageBlocked(this, rootPkg)) continue
+            if (rootPkg == packageName || rootPkg in RuleRepository.protectedPackages) continue
+
             val rect = Rect()
             win.getBoundsInScreen(rect)
             val winArea = rect.width().toLong() * rect.height().toLong()
-            if (winArea >= screenArea * 0.45) {
+
+            if (protectSelf && winArea >= screenArea * 0.05) {
+                dismissTakeover(
+                    rootPkg,
+                    "Activity Spy Attempt",
+                    "Dismissed overlay drawn over AlertShield"
+                )
+                return
+            }
+
+            if (RuleRepository.isPackageBlocked(this, rootPkg) && winArea >= screenArea * 0.45) {
                 dismissTakeover(rootPkg, "Fullscreen Overlay", "Dismissed floating overlay window")
                 return
             }
@@ -836,7 +1026,11 @@ class AlertGuardAccessibilityService : AccessibilityService() {
     }
 
     private fun handleWindowStateChanged(pkg: String) {
-        if (pkg == packageName || pkg == "com.android.systemui") return
+        if (pkg == "com.android.systemui") return
+        if (pkg == packageName) {
+            lastForegroundPackage = pkg
+            return
+        }
         if (RuleRepository.isPackageBlocked(this, pkg)) {
             val launchedByUserFromHome = lastForegroundPackage == defaultLauncherPackage
             val alreadyInThisApp = lastForegroundPackage == pkg
@@ -883,11 +1077,15 @@ class AlertGuardAccessibilityService : AccessibilityService() {
 }`,
   },
   {
-    path: 'app/src/main/java/com/example/alertshield/MainActivity.kt',
-    language: 'kotlin',
+    path: "app/src/main/java/com/example/alertshield/MainActivity.kt",
+    language: "kotlin",
     content: `package com.example.alertshield
 
+import android.app.ActivityManager
+import android.content.Context
+import android.os.Build
 import android.os.Bundle
+import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.*
@@ -924,11 +1122,70 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         RuleRepository.init(this)
+        applyLockScreenPolicy(RuleRepository.lockScreenLaunchEnabled.value)
+        applyPrivacyHardening(
+            antiSpyEnabled = RuleRepository.antiSpyEnabled.value,
+            hideFromRecents = RuleRepository.hideFromRecentsEnabled.value
+        )
+
         setContent {
+            val lockScreenEnabled by RuleRepository.lockScreenLaunchEnabled.collectAsState()
+            val antiSpyEnabled by RuleRepository.antiSpyEnabled.collectAsState()
+            val hideFromRecents by RuleRepository.hideFromRecentsEnabled.collectAsState()
+
+            LaunchedEffect(lockScreenEnabled) {
+                applyLockScreenPolicy(lockScreenEnabled)
+            }
+
+            LaunchedEffect(antiSpyEnabled, hideFromRecents) {
+                applyPrivacyHardening(antiSpyEnabled, hideFromRecents)
+            }
+
             MaterialTheme {
                 AlertShieldApp()
             }
         }
+    }
+
+    private fun applyLockScreenPolicy(enabled: Boolean) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+            setShowWhenLocked(enabled)
+            setTurnScreenOn(enabled)
+        } else {
+            @Suppress("DEPRECATION")
+            if (enabled) {
+                window.addFlags(
+                    WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or
+                        WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON
+                )
+            } else {
+                window.clearFlags(
+                    WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or
+                        WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON
+                )
+            }
+        }
+    }
+
+    private fun applyPrivacyHardening(antiSpyEnabled: Boolean, hideFromRecents: Boolean) {
+        if (antiSpyEnabled) {
+            window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        } else {
+            window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        }
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            window.setHideOverlayWindows(antiSpyEnabled)
+        }
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            setRecentsScreenshotEnabled(!antiSpyEnabled)
+        }
+
+        window.decorView.filterTouchesWhenObscured = antiSpyEnabled
+
+        val am = getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
+        am?.appTasks?.firstOrNull()?.setExcludeFromRecents(hideFromRecents)
     }
 }
 
@@ -940,11 +1197,17 @@ fun AlertShieldApp() {
     var selectedTab by remember { mutableIntStateOf(0) }
     var notifEnabled by remember { mutableStateOf(PermissionAuditor.isNotificationListenerEnabled(context)) }
     var accessEnabled by remember { mutableStateOf(PermissionAuditor.isAccessibilityServiceEnabled(context)) }
+    var overlayEnabled by remember { mutableStateOf(PermissionAuditor.canDrawOverlays(context)) }
+    var writeSettingsEnabled by remember { mutableStateOf(PermissionAuditor.canWriteSystemSettings(context)) }
+    var usageAccessEnabled by remember { mutableStateOf(PermissionAuditor.hasUsageStatsPermission(context)) }
     var auditedApps by remember { mutableStateOf<List<AuditedApp>>(emptyList()) }
     var isLoadingApps by remember { mutableStateOf(true) }
     var showAddDialog by remember { mutableStateOf(false) }
 
     val shieldEnabled by RuleRepository.isShieldEnabled.collectAsState()
+    val lockScreenEnabled by RuleRepository.lockScreenLaunchEnabled.collectAsState()
+    val antiSpyEnabled by RuleRepository.antiSpyEnabled.collectAsState()
+    val hideFromRecents by RuleRepository.hideFromRecentsEnabled.collectAsState()
     val blockedPackages by RuleRepository.blockedPackages.collectAsState()
     val logs by RuleRepository.logs.collectAsState()
     val customApps by RuleRepository.customApps.collectAsState()
@@ -954,6 +1217,9 @@ fun AlertShieldApp() {
             if (event == Lifecycle.Event.ON_RESUME) {
                 notifEnabled = PermissionAuditor.isNotificationListenerEnabled(context)
                 accessEnabled = PermissionAuditor.isAccessibilityServiceEnabled(context)
+                overlayEnabled = PermissionAuditor.canDrawOverlays(context)
+                writeSettingsEnabled = PermissionAuditor.canWriteSystemSettings(context)
+                usageAccessEnabled = PermissionAuditor.hasUsageStatsPermission(context)
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -1014,10 +1280,22 @@ fun AlertShieldApp() {
                     shieldEnabled = shieldEnabled,
                     notifEnabled = notifEnabled,
                     accessEnabled = accessEnabled,
+                    overlayEnabled = overlayEnabled,
+                    writeSettingsEnabled = writeSettingsEnabled,
+                    usageAccessEnabled = usageAccessEnabled,
+                    lockScreenEnabled = lockScreenEnabled,
+                    antiSpyEnabled = antiSpyEnabled,
+                    hideFromRecents = hideFromRecents,
                     blockedCount = blockedPackages.size,
                     logsCount = logs.size,
                     onEnableNotif = { PermissionAuditor.openNotificationListenerSettings(context) },
-                    onEnableAccess = { PermissionAuditor.openAccessibilitySettings(context) }
+                    onEnableAccess = { PermissionAuditor.openAccessibilitySettings(context) },
+                    onEnableOverlay = { PermissionAuditor.openOverlayPermissionSettings(context) },
+                    onEnableWriteSettings = { PermissionAuditor.openWriteSettingsPermission(context) },
+                    onEnableUsageAccess = { PermissionAuditor.openUsageStatsSettings(context) },
+                    onToggleLockScreen = { RuleRepository.setLockScreenLaunchEnabled(context, it) },
+                    onToggleAntiSpy = { RuleRepository.setAntiSpyEnabled(context, it) },
+                    onToggleHideRecents = { RuleRepository.setHideFromRecentsEnabled(context, it) }
                 )
                 1 -> AppAuditTab(
                     apps = auditedApps,
@@ -1102,49 +1380,148 @@ fun ShieldDashboardTab(
     shieldEnabled: Boolean,
     notifEnabled: Boolean,
     accessEnabled: Boolean,
+    overlayEnabled: Boolean,
+    writeSettingsEnabled: Boolean,
+    usageAccessEnabled: Boolean,
+    lockScreenEnabled: Boolean,
+    antiSpyEnabled: Boolean,
+    hideFromRecents: Boolean,
     blockedCount: Int,
     logsCount: Int,
     onEnableNotif: () -> Unit,
-    onEnableAccess: () -> Unit
+    onEnableAccess: () -> Unit,
+    onEnableOverlay: () -> Unit,
+    onEnableWriteSettings: () -> Unit,
+    onEnableUsageAccess: () -> Unit,
+    onToggleLockScreen: (Boolean) -> Unit,
+    onToggleAntiSpy: (Boolean) -> Unit,
+    onToggleHideRecents: (Boolean) -> Unit
 ) {
-    Column(
-        modifier = Modifier.fillMaxSize().padding(16.dp),
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Card(
-            colors = CardDefaults.cardColors(
-                containerColor = if (shieldEnabled && notifEnabled && accessEnabled)
-                    MaterialTheme.colorScheme.primaryContainer
-                else
-                    MaterialTheme.colorScheme.errorContainer
-            ),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Column(modifier = Modifier.padding(16.dp)) {
-                Text(
-                    text = if (shieldEnabled) "Shield Active" else "Shield Paused",
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold
-                )
-                Spacer(Modifier.height(4.dp))
-                Text("$blockedCount apps blocked • $logsCount alerts suppressed")
+        item {
+            Card(
+                colors = CardDefaults.cardColors(
+                    containerColor = if (shieldEnabled && notifEnabled && accessEnabled)
+                        MaterialTheme.colorScheme.primaryContainer
+                    else
+                        MaterialTheme.colorScheme.errorContainer
+                ),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Text(
+                        text = if (shieldEnabled) "Shield Active" else "Shield Paused",
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text("$blockedCount apps blocked • $logsCount alerts suppressed")
+                }
             }
         }
 
-        Text("Required Guards", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+        item {
+            Text(
+                "Required Guards",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.padding(top = 4.dp)
+            )
+        }
+        item {
+            ServicePermissionCard(
+                title = "Notification Guard",
+                description = "Intercepts and cancels intrusive full-screen notifications.",
+                isEnabled = notifEnabled,
+                onClick = onEnableNotif
+            )
+        }
+        item {
+            ServicePermissionCard(
+                title = "Screen & Overlay Guard",
+                description = "Manages screen activity and dismisses fullscreen popups and overlay takeovers.",
+                isEnabled = accessEnabled,
+                onClick = onEnableAccess
+            )
+        }
 
-        ServicePermissionCard(
-            title = "Notification Guard",
-            description = "Intercepts and cancels intrusive full-screen notifications.",
-            isEnabled = notifEnabled,
-            onClick = onEnableNotif
-        )
-        ServicePermissionCard(
-            title = "Screen & Overlay Guard",
-            description = "Detects and dismisses fullscreen popups and overlay takeovers.",
-            isEnabled = accessEnabled,
-            onClick = onEnableAccess
-        )
+        item {
+            Text(
+                "System Capabilities",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.padding(top = 8.dp)
+            )
+        }
+        item {
+            ServicePermissionCard(
+                title = "Display Over Other Apps",
+                description = "Grants SYSTEM_ALERT_WINDOW so AlertShield can render protective controls over active apps.",
+                isEnabled = overlayEnabled,
+                onClick = onEnableOverlay
+            )
+        }
+        item {
+            ServicePermissionCard(
+                title = "Modify System Settings",
+                description = "Grants WRITE_SETTINGS so AlertShield can adjust supported display and timeout settings.",
+                isEnabled = writeSettingsEnabled,
+                onClick = onEnableWriteSettings
+            )
+        }
+        item {
+            ServicePermissionCard(
+                title = "Screen Activity Control",
+                description = "Grants Usage Access (PACKAGE_USAGE_STATS) to monitor and manage foreground screen activity.",
+                isEnabled = usageAccessEnabled,
+                onClick = onEnableUsageAccess
+            )
+        }
+
+        item {
+            Text(
+                "Lock Screen & Privacy Protection",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.padding(top = 8.dp)
+            )
+        }
+        item {
+            PolicyToggleCard(
+                title = "Allow Launch on Lock Screen",
+                description = "Enables showWhenLocked and turnScreenOn so AlertShield can open above the lock screen.",
+                checked = lockScreenEnabled,
+                onCheckedChange = onToggleLockScreen
+            )
+        }
+        item {
+            PolicyToggleCard(
+                title = "Anti-Spy Activity Shield",
+                description = "Applies FLAG_SECURE, HIDE_OVERLAY_WINDOWS (Android 12+), touch-obscured blocking, and disables cloud/device backups.",
+                checked = antiSpyEnabled,
+                onCheckedChange = onToggleAntiSpy
+            )
+        }
+        item {
+            PolicyToggleCard(
+                title = "Hide from Recents",
+                description = "Excludes AlertShield from the recent apps switcher and suppresses preview thumbnails.",
+                checked = hideFromRecents,
+                onCheckedChange = onToggleHideRecents
+            )
+        }
+        item {
+            Text(
+                text = "Note: On non-rooted Android devices, AlertShield enforces every OS-supported anti-inspection control (FLAG_SECURE, overlay hiding, tapjacking protection, and backup exclusion), though privileged kernel/OS services cannot be blocked by standard apps.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp)
+            )
+        }
     }
 }
 
@@ -1170,11 +1547,34 @@ fun ServicePermissionCard(
                 Text(title, fontWeight = FontWeight.SemiBold)
                 Text(description, style = MaterialTheme.typography.bodySmall)
             }
+            Spacer(Modifier.width(8.dp))
             if (!isEnabled) {
                 Button(onClick = onClick) { Text("Enable") }
             } else {
                 Text("Active", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Medium)
             }
+        }
+    }
+}
+
+@Composable
+fun PolicyToggleCard(
+    title: String,
+    description: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit
+) {
+    OutlinedCard(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier.padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(title, fontWeight = FontWeight.SemiBold)
+                Text(description, style = MaterialTheme.typography.bodySmall)
+            }
+            Spacer(Modifier.width(12.dp))
+            Switch(checked = checked, onCheckedChange = onCheckedChange)
         }
     }
 }

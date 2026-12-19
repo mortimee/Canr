@@ -26,7 +26,8 @@ class AlertGuardAccessibilityService : AccessibilityService() {
         if (!RuleRepository.isShieldEnabled.value) return
 
         when (event.eventType) {
-            AccessibilityEvent.TYPE_WINDOWS_CHANGED -> inspectOverlayWindows()
+            AccessibilityEvent.TYPE_WINDOWS_CHANGED,
+            AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED -> inspectOverlayWindows()
             AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED -> {
                 val pkg = event.packageName?.toString() ?: return
                 handleWindowStateChanged(pkg)
@@ -37,14 +38,27 @@ class AlertGuardAccessibilityService : AccessibilityService() {
     private fun inspectOverlayWindows() {
         val metrics = resources.displayMetrics
         val screenArea = metrics.widthPixels.toLong() * metrics.heightPixels.toLong()
+        val protectSelf = RuleRepository.antiSpyEnabled.value && lastForegroundPackage == packageName
+
         for (win in windows) {
             if (win.type != AccessibilityWindowInfo.TYPE_SYSTEM) continue
             val rootPkg = win.root?.packageName?.toString() ?: continue
-            if (!RuleRepository.isPackageBlocked(this, rootPkg)) continue
+            if (rootPkg == packageName || rootPkg in RuleRepository.protectedPackages) continue
+
             val rect = Rect()
             win.getBoundsInScreen(rect)
             val winArea = rect.width().toLong() * rect.height().toLong()
-            if (winArea >= screenArea * 0.45) {
+
+            if (protectSelf && winArea >= screenArea * 0.05) {
+                dismissTakeover(
+                    rootPkg,
+                    "Activity Spy Attempt",
+                    "Dismissed overlay drawn over AlertShield"
+                )
+                return
+            }
+
+            if (RuleRepository.isPackageBlocked(this, rootPkg) && winArea >= screenArea * 0.45) {
                 dismissTakeover(rootPkg, "Fullscreen Overlay", "Dismissed floating overlay window")
                 return
             }
@@ -52,7 +66,11 @@ class AlertGuardAccessibilityService : AccessibilityService() {
     }
 
     private fun handleWindowStateChanged(pkg: String) {
-        if (pkg == packageName || pkg == "com.android.systemui") return
+        if (pkg == "com.android.systemui") return
+        if (pkg == packageName) {
+            lastForegroundPackage = pkg
+            return
+        }
         if (RuleRepository.isPackageBlocked(this, pkg)) {
             val launchedByUserFromHome = lastForegroundPackage == defaultLauncherPackage
             val alreadyInThisApp = lastForegroundPackage == pkg

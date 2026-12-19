@@ -1,4 +1,4 @@
 <resources>
     <string name="app_name">AlertShield</string>
-    <string name="accessibility_service_description">Detects and dismisses unwanted fullscreen popups and overlay alerts from blocked apps.</string>
+    <string name="accessibility_service_description">Manages screen activity, dismisses unwanted fullscreen popups and overlay alerts, and defends AlertShield windows from intrusive overlays.</string>
 </resources>

@@ -16,6 +16,7 @@ const LOG_FILTERS: { id: LogTypeFilter; label: string }[] = [
   { id: 'Full-Screen Notification', label: 'Notifications' },
   { id: 'Fullscreen Overlay', label: 'Overlays' },
   { id: 'Screen Takeover', label: 'Takeovers' },
+  { id: 'Activity Spy Attempt', label: 'Spy Attempts' },
 ];
 
 export function LogsView({ logs, onClearLogs, onGoToSimulator }: LogsViewProps) {

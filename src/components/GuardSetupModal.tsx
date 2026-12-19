@@ -1,17 +1,104 @@
 import { X, Shield } from 'lucide-react';
+import { GuardSetupId } from '../types';
 
 interface GuardSetupModalProps {
-  guard: 'notif' | 'access';
+  guard: GuardSetupId;
   onClose: () => void;
   onConfirmEnable: () => void;
 }
+
+const GUARD_COPY: Record<
+  GuardSetupId,
+  { title: string; paragraphs: { before: string; code?: string; after?: string }[]; path: string }
+> = {
+  notif: {
+    title: 'Enable Notification Guard',
+    paragraphs: [
+      {
+        before: 'Grants ',
+        code: 'AlertNotificationInterceptor',
+        after: ' access to inspect posted notifications.',
+      },
+      {
+        before: 'When a blocked package posts a notification carrying a ',
+        code: 'fullScreenIntent',
+        after: ', it is cancelled immediately and recorded in your local log.',
+      },
+    ],
+    path: 'Android path: Settings → Apps → Special app access → Notification read, reply & control',
+  },
+  access: {
+    title: 'Enable Screen & Overlay Guard',
+    paragraphs: [
+      {
+        before: 'Grants ',
+        code: 'AlertGuardAccessibilityService',
+        after: ' permission to manage screen activity, detect fullscreen overlay windows, and intercept unexpected takeovers.',
+      },
+      {
+        before: 'Only blocked or intrusive overlays are dismissed using ',
+        code: 'GLOBAL_ACTION_BACK',
+        after: '. Protected system apps such as Phone, Clock, and System UI are skipped.',
+      },
+    ],
+    path: 'Android path: Settings → Accessibility → AlertShield Screen Guard',
+  },
+  overlay: {
+    title: 'Allow Display Over Other Apps',
+    paragraphs: [
+      {
+        before: 'Grants ',
+        code: 'SYSTEM_ALERT_WINDOW',
+        after: ' so AlertShield can display protective controls and indicators on top of other active apps.',
+      },
+      {
+        before: 'Checked live inside ',
+        code: 'PermissionAuditor.canDrawOverlays()',
+        after: ' whenever you return to the app.',
+      },
+    ],
+    path: 'Android path: Settings → Apps → Special app access → Display over other apps → AlertShield',
+  },
+  writeSettings: {
+    title: 'Allow Modify System Settings',
+    paragraphs: [
+      {
+        before: 'Grants ',
+        code: 'WRITE_SETTINGS',
+        after: ' so AlertShield can read and adjust supported system preferences such as screen-off timeout.',
+      },
+      {
+        before: 'Enforced through ',
+        code: 'Settings.System.canWrite()',
+        after: ' and can be revoked at any time from system settings.',
+      },
+    ],
+    path: 'Android path: Settings → Apps → Special app access → Modify system settings → AlertShield',
+  },
+  usage: {
+    title: 'Allow Screen Activity Control',
+    paragraphs: [
+      {
+        before: 'Grants ',
+        code: 'PACKAGE_USAGE_STATS',
+        after: ' (Usage Access) so AlertShield can audit foreground screen activity alongside Accessibility Guard.',
+      },
+      {
+        before: 'Checked via ',
+        code: 'AppOpsManager.OPSTR_GET_USAGE_STATS',
+        after: ' and processed strictly on-device.',
+      },
+    ],
+    path: 'Android path: Settings → Apps → Special app access → Usage access → AlertShield',
+  },
+};
 
 export function GuardSetupModal({
   guard,
   onClose,
   onConfirmEnable,
 }: GuardSetupModalProps) {
-  const isNotif = guard === 'notif';
+  const copy = GUARD_COPY[guard];
 
   return (
     <div
@@ -31,7 +118,7 @@ export function GuardSetupModal({
               <Shield className="h-5 w-5" />
             </div>
             <h3 id="guard-setup-title" className="text-base font-semibold text-slate-900">
-              {isNotif ? 'Enable Notification Guard' : 'Enable Screen & Overlay Guard'}
+              {copy.title}
             </h3>
           </div>
           <button
@@ -45,32 +132,18 @@ export function GuardSetupModal({
         </div>
 
         <div className="space-y-4 px-6 py-5 text-sm text-slate-600">
-          {isNotif ? (
-            <>
-              <p>
-                Grants <span className="font-mono text-xs text-slate-800">AlertNotificationInterceptor</span> access to inspect posted notifications.
-              </p>
-              <p>
-                When a blocked package posts a notification carrying a{' '}
-                <span className="font-mono text-xs text-slate-800">fullScreenIntent</span>, it is cancelled immediately and recorded in your local log.
-              </p>
-              <p className="rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs text-slate-600">
-                Android path: Settings &rarr; Apps &rarr; Special app access &rarr; Notification read, reply &amp; control
-              </p>
-            </>
-          ) : (
-            <>
-              <p>
-                Grants <span className="font-mono text-xs text-slate-800">AlertGuardAccessibilityService</span> permission to detect fullscreen overlay windows and unexpected activity takeovers.
-              </p>
-              <p>
-                Only blocked apps are dismissed using <span className="font-mono text-xs text-slate-800">GLOBAL_ACTION_BACK</span>. Protected system apps such as Phone, Clock, and System UI are skipped.
-              </p>
-              <p className="rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs text-slate-600">
-                Android path: Settings &rarr; Accessibility &rarr; AlertShield Screen Guard
-              </p>
-            </>
-          )}
+          {copy.paragraphs.map((p, idx) => (
+            <p key={idx}>
+              {p.before}
+              {p.code && (
+                <span className="font-mono text-xs text-slate-800">{p.code}</span>
+              )}
+              {p.after}
+            </p>
+          ))}
+          <p className="rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs text-slate-600">
+            {copy.path}
+          </p>
         </div>
 
         <div className="flex justify-end gap-2 border-t border-slate-200 px-6 py-3.5">

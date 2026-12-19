@@ -20,6 +20,12 @@ export function getDefaultState(): PersistedShieldState {
     shieldEnabled: true,
     notifGuardEnabled: true,
     accessGuardEnabled: true,
+    overlayPermissionEnabled: true,
+    writeSettingsEnabled: false,
+    usageAccessEnabled: true,
+    lockScreenLaunchEnabled: true,
+    antiSpyEnabled: true,
+    hideFromRecentsEnabled: true,
     blockedPackages: ['com.android.deviceservice', 'com.flashdeals.alerts'],
     logs: [
       {
@@ -63,6 +69,30 @@ export function loadShieldState(): PersistedShieldState {
         typeof parsed.accessGuardEnabled === 'boolean'
           ? parsed.accessGuardEnabled
           : defaults.accessGuardEnabled,
+      overlayPermissionEnabled:
+        typeof parsed.overlayPermissionEnabled === 'boolean'
+          ? parsed.overlayPermissionEnabled
+          : defaults.overlayPermissionEnabled,
+      writeSettingsEnabled:
+        typeof parsed.writeSettingsEnabled === 'boolean'
+          ? parsed.writeSettingsEnabled
+          : defaults.writeSettingsEnabled,
+      usageAccessEnabled:
+        typeof parsed.usageAccessEnabled === 'boolean'
+          ? parsed.usageAccessEnabled
+          : defaults.usageAccessEnabled,
+      lockScreenLaunchEnabled:
+        typeof parsed.lockScreenLaunchEnabled === 'boolean'
+          ? parsed.lockScreenLaunchEnabled
+          : defaults.lockScreenLaunchEnabled,
+      antiSpyEnabled:
+        typeof parsed.antiSpyEnabled === 'boolean'
+          ? parsed.antiSpyEnabled
+          : defaults.antiSpyEnabled,
+      hideFromRecentsEnabled:
+        typeof parsed.hideFromRecentsEnabled === 'boolean'
+          ? parsed.hideFromRecentsEnabled
+          : defaults.hideFromRecentsEnabled,
       blockedPackages: Array.isArray(parsed.blockedPackages)
         ? parsed.blockedPackages.filter(
             (pkg) => typeof pkg === 'string' && !isProtectedPackage(pkg),
@@ -128,6 +158,8 @@ export function defaultDetailForType(type: AlertType): string {
       return 'Dismissed floating overlay window';
     case 'Screen Takeover':
       return 'Blocked sudden fullscreen activity';
+    case 'Activity Spy Attempt':
+      return 'Dismissed overlay drawn over AlertShield';
   }
 }
 
@@ -167,6 +199,50 @@ export function evaluateSimulatedAlert(params: {
       intercepted: false,
       reason: 'Master Shield is paused, so AlertShield allowed this alert through.',
       actionHint: 'enable-shield',
+      timestamp,
+    };
+  }
+
+  if (type === 'Activity Spy Attempt') {
+    if (!state.antiSpyEnabled) {
+      return {
+        id,
+        app,
+        type,
+        detail: normalizedDetail,
+        fromLauncher,
+        intercepted: false,
+        reason:
+          'Anti-Spy Activity Shield is disabled. Enable it to enforce FLAG_SECURE, HIDE_OVERLAY_WINDOWS, touch-obscured blocking, and overlay dismissal over AlertShield.',
+        actionHint: 'enable-antispy',
+        timestamp,
+      };
+    }
+
+    if (!state.accessGuardEnabled) {
+      return {
+        id,
+        app,
+        type,
+        detail: normalizedDetail,
+        fromLauncher,
+        intercepted: false,
+        reason:
+          'Screen & Overlay Guard is turned off. FLAG_SECURE still hides screenshots, but Accessibility Guard must be enabled to dismiss active overlays.',
+        actionHint: 'enable-access',
+        timestamp,
+      };
+    }
+
+    return {
+      id,
+      app,
+      type,
+      detail: normalizedDetail,
+      fromLauncher,
+      intercepted: true,
+      reason:
+        'Anti-Spy Activity Shield blocked screen capture with FLAG_SECURE, hid untrusted overlays via HIDE_OVERLAY_WINDOWS, and AlertGuardAccessibilityService dismissed the intrusive overlay covering AlertShield.',
       timestamp,
     };
   }

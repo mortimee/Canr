@@ -8,8 +8,9 @@ import {
   ArrowRight,
   BellOff,
   Layers,
+  EyeOff,
 } from 'lucide-react';
-import { AlertType, AuditedApp, BlockedEvent } from '../types';
+import { AlertType, AuditedApp, BlockedEvent, GuardSetupId } from '../types';
 import { formatTime } from '../data/appsCatalog';
 import { ToggleSwitch } from './ToggleSwitch';
 
@@ -17,12 +18,22 @@ interface ShieldViewProps {
   shieldEnabled: boolean;
   notifGuardEnabled: boolean;
   accessGuardEnabled: boolean;
+  overlayPermissionEnabled: boolean;
+  writeSettingsEnabled: boolean;
+  usageAccessEnabled: boolean;
+  lockScreenLaunchEnabled: boolean;
+  antiSpyEnabled: boolean;
+  hideFromRecentsEnabled: boolean;
   blockedPackages: string[];
   logs: BlockedEvent[];
   apps: AuditedApp[];
   onToggleShield: (enabled: boolean) => void;
-  onOpenGuardSetup: (guard: 'notif' | 'access') => void;
-  onToggleGuard: (guard: 'notif' | 'access', enabled: boolean) => void;
+  onOpenGuardSetup: (guard: GuardSetupId) => void;
+  onToggleGuard: (guard: GuardSetupId, enabled: boolean) => void;
+  onTogglePolicy: (
+    policy: 'lockScreen' | 'antiSpy' | 'hideRecents',
+    enabled: boolean,
+  ) => void;
   onSimulateAlert: (params: {
     packageName: string;
     type: AlertType;
@@ -36,18 +47,26 @@ const ALERT_TYPES: AlertType[] = [
   'Full-Screen Notification',
   'Fullscreen Overlay',
   'Screen Takeover',
+  'Activity Spy Attempt',
 ];
 
 export function ShieldView({
   shieldEnabled,
   notifGuardEnabled,
   accessGuardEnabled,
+  overlayPermissionEnabled,
+  writeSettingsEnabled,
+  usageAccessEnabled,
+  lockScreenLaunchEnabled,
+  antiSpyEnabled,
+  hideFromRecentsEnabled,
   blockedPackages,
   logs,
   apps,
   onToggleShield,
   onOpenGuardSetup,
   onToggleGuard,
+  onTogglePolicy,
   onSimulateAlert,
   onNavigateTab,
 }: ShieldViewProps) {
@@ -66,6 +85,11 @@ export function ShieldView({
     !notifGuardEnabled ? 'Notification Guard' : null,
     !accessGuardEnabled ? 'Screen & Overlay Guard' : null,
   ].filter(Boolean);
+
+  const activeCapabilitiesCount =
+    (overlayPermissionEnabled ? 1 : 0) +
+    (writeSettingsEnabled ? 1 : 0) +
+    (usageAccessEnabled ? 1 : 0);
 
   const recentLogs = logs.slice(0, 4);
 
@@ -125,10 +149,9 @@ export function ShieldView({
                 <span aria-hidden="true">·</span>
                 <span>{logs.length} alerts suppressed</span>
                 <span aria-hidden="true">·</span>
-                <span>
-                  {apps.filter((a) => a.requestsFullScreenIntent || a.requestsOverlay).length}{' '}
-                  capable apps audited
-                </span>
+                <span>{activeCapabilitiesCount}/3 system permissions</span>
+                <span aria-hidden="true">·</span>
+                <span>{antiSpyEnabled ? 'Anti-Spy on' : 'Anti-Spy off'}</span>
               </div>
             </div>
           </div>
@@ -148,7 +171,7 @@ export function ShieldView({
 
       {/* Main 2-column grid */}
       <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:items-start">
-        {/* Left: Required Guards + Recent Logs */}
+        {/* Left: Guards, System Capabilities, Lock Screen & Privacy, Recent Logs */}
         <div className="space-y-8 lg:col-span-7">
           <section>
             <div className="mb-3 flex items-baseline justify-between">
@@ -161,102 +184,105 @@ export function ShieldView({
             </div>
 
             <div className="divide-y divide-slate-200 rounded-xl border border-slate-200 bg-white">
-              {/* Notification Guard */}
-              <div className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between">
-                <div className="flex items-start gap-3.5">
-                  <div className="mt-0.5 shrink-0">
-                    {notifGuardEnabled ? (
-                      <CheckCircle2 className="h-5 w-5 text-teal-700" />
-                    ) : (
-                      <AlertTriangle className="h-5 w-5 text-amber-600" />
-                    )}
-                  </div>
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <span className="text-sm font-semibold text-slate-900">
-                        Notification Guard
-                      </span>
-                      <span className="text-xs text-slate-500">
-                        · {notifGuardEnabled ? 'Active' : 'Disabled'}
-                      </span>
-                    </div>
-                    <p className="mt-1 text-sm text-slate-600">
-                      Intercepts and cancels intrusive full-screen notifications from blocked apps.
-                    </p>
-                    <p className="mt-1.5 font-mono text-xs text-slate-400">
-                      AlertNotificationInterceptor
-                    </p>
-                  </div>
-                </div>
-                <div className="flex shrink-0 items-center gap-2 pl-8 sm:pl-0">
-                  {notifGuardEnabled ? (
-                    <button
-                      type="button"
-                      onClick={() => onToggleGuard('notif', false)}
-                      className="rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 whitespace-nowrap shrink-0"
-                    >
-                      Disable
-                    </button>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => onOpenGuardSetup('notif')}
-                      className="rounded-lg bg-teal-700 px-3.5 py-2 text-xs font-medium text-white transition-colors hover:bg-teal-800 whitespace-nowrap shrink-0"
-                    >
-                      Enable
-                    </button>
-                  )}
-                </div>
-              </div>
-
-              {/* Accessibility Guard */}
-              <div className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between">
-                <div className="flex items-start gap-3.5">
-                  <div className="mt-0.5 shrink-0">
-                    {accessGuardEnabled ? (
-                      <CheckCircle2 className="h-5 w-5 text-teal-700" />
-                    ) : (
-                      <AlertTriangle className="h-5 w-5 text-amber-600" />
-                    )}
-                  </div>
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <span className="text-sm font-semibold text-slate-900">
-                        Screen &amp; Overlay Guard
-                      </span>
-                      <span className="text-xs text-slate-500">
-                        · {accessGuardEnabled ? 'Active' : 'Disabled'}
-                      </span>
-                    </div>
-                    <p className="mt-1 text-sm text-slate-600">
-                      Detects and dismisses fullscreen popups and system overlay takeovers.
-                    </p>
-                    <p className="mt-1.5 font-mono text-xs text-slate-400">
-                      AlertGuardAccessibilityService
-                    </p>
-                  </div>
-                </div>
-                <div className="flex shrink-0 items-center gap-2 pl-8 sm:pl-0">
-                  {accessGuardEnabled ? (
-                    <button
-                      type="button"
-                      onClick={() => onToggleGuard('access', false)}
-                      className="rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 whitespace-nowrap shrink-0"
-                    >
-                      Disable
-                    </button>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => onOpenGuardSetup('access')}
-                      className="rounded-lg bg-teal-700 px-3.5 py-2 text-xs font-medium text-white transition-colors hover:bg-teal-800 whitespace-nowrap shrink-0"
-                    >
-                      Enable
-                    </button>
-                  )}
-                </div>
-              </div>
+              <PermissionRow
+                title="Notification Guard"
+                description="Intercepts and cancels intrusive full-screen notifications from blocked apps."
+                symbol="AlertNotificationInterceptor"
+                enabled={notifGuardEnabled}
+                onDisable={() => onToggleGuard('notif', false)}
+                onEnable={() => onOpenGuardSetup('notif')}
+              />
+              <PermissionRow
+                title="Screen & Overlay Guard"
+                description="Manages screen activity and dismisses fullscreen popups and overlay takeovers."
+                symbol="AlertGuardAccessibilityService"
+                enabled={accessGuardEnabled}
+                onDisable={() => onToggleGuard('access', false)}
+                onEnable={() => onOpenGuardSetup('access')}
+              />
             </div>
+          </section>
+
+          {/* System Capabilities */}
+          <section>
+            <div className="mb-3 flex items-baseline justify-between">
+              <h3 className="text-base font-semibold text-slate-900">
+                System Capabilities
+              </h3>
+              <span className="text-xs text-slate-500 tabular-nums">
+                {activeCapabilitiesCount} of 3 granted
+              </span>
+            </div>
+
+            <div className="divide-y divide-slate-200 rounded-xl border border-slate-200 bg-white">
+              <PermissionRow
+                title="Display Over Other Apps"
+                description="Allows AlertShield to show protective controls and overlays on top of active apps."
+                symbol="SYSTEM_ALERT_WINDOW"
+                enabled={overlayPermissionEnabled}
+                onDisable={() => onToggleGuard('overlay', false)}
+                onEnable={() => onOpenGuardSetup('overlay')}
+              />
+              <PermissionRow
+                title="Modify System Settings"
+                description="Allows AlertShield to adjust supported system settings such as screen-off timeout."
+                symbol="WRITE_SETTINGS"
+                enabled={writeSettingsEnabled}
+                onDisable={() => onToggleGuard('writeSettings', false)}
+                onEnable={() => onOpenGuardSetup('writeSettings')}
+              />
+              <PermissionRow
+                title="Screen Activity Control"
+                description="Monitors foreground screen activity via Usage Access alongside Accessibility Guard."
+                symbol="PACKAGE_USAGE_STATS"
+                enabled={usageAccessEnabled}
+                onDisable={() => onToggleGuard('usage', false)}
+                onEnable={() => onOpenGuardSetup('usage')}
+              />
+            </div>
+          </section>
+
+          {/* Lock Screen & Privacy Protection */}
+          <section>
+            <div className="mb-3 flex items-baseline justify-between">
+              <h3 className="text-base font-semibold text-slate-900">
+                Lock Screen &amp; Privacy Hardening
+              </h3>
+              <span className="text-xs text-slate-500 tabular-nums">
+                {(lockScreenLaunchEnabled ? 1 : 0) +
+                  (antiSpyEnabled ? 1 : 0) +
+                  (hideFromRecentsEnabled ? 1 : 0)}{' '}
+                of 3 enabled
+              </span>
+            </div>
+
+            <div className="divide-y divide-slate-200 rounded-xl border border-slate-200 bg-white">
+              <PolicyRow
+                title="Allow Launch on Lock Screen"
+                description="Enables showWhenLocked, turnScreenOn, and wake-display flags so AlertShield can launch over the lock screen."
+                symbol="showWhenLocked · turnScreenOn · DISABLE_KEYGUARD"
+                checked={lockScreenLaunchEnabled}
+                onChange={(val) => onTogglePolicy('lockScreen', val)}
+              />
+              <PolicyRow
+                title="Anti-Spy Activity Shield"
+                description="Enforces FLAG_SECURE, hides untrusted overlays over AlertShield, blocks obscured touches, disables cloud/device backups, and dismisses spying overlays."
+                symbol="FLAG_SECURE · HIDE_OVERLAY_WINDOWS · data_extraction_rules"
+                checked={antiSpyEnabled}
+                onChange={(val) => onTogglePolicy('antiSpy', val)}
+              />
+              <PolicyRow
+                title="Hide from Recents"
+                description="Excludes AlertShield from the recent apps switcher and suppresses thumbnail capture."
+                symbol="setExcludeFromRecents · setRecentsScreenshotEnabled(false)"
+                checked={hideFromRecentsEnabled}
+                onChange={(val) => onTogglePolicy('hideRecents', val)}
+              />
+            </div>
+
+            <p className="mt-2.5 text-xs text-slate-500">
+              Platform note: On non-rooted Android devices, standard apps cannot kernel-block privileged OS services from system-level telemetry. AlertShield applies every enforceable Android protection against overlays, screen capture, tapjacking, and data extraction.
+            </p>
           </section>
 
           {/* Recent Suppressed Activity */}
@@ -315,14 +341,14 @@ export function ShieldView({
         </div>
 
         {/* Right: Interactive Alert Simulator */}
-        <section className="rounded-xl border border-slate-200 bg-white p-6 lg:col-span-5">
+        <section className="rounded-xl border border-slate-200 bg-white p-6 lg:col-span-5 lg:sticky lg:top-24">
           <div className="mb-5 flex items-start justify-between gap-3">
             <div>
               <h3 className="text-base font-semibold text-slate-900">
                 Test Alert Simulator
               </h3>
               <p className="mt-1 text-sm text-slate-600">
-                Verify your block rules and guard services before deploying to a device.
+                Verify your block rules, guard services, and anti-spy hardening before deploying to a device.
               </p>
             </div>
           </div>
@@ -378,6 +404,8 @@ export function ShieldView({
                       <span>{type}</span>
                       {type === 'Full-Screen Notification' ? (
                         <BellOff className="h-4 w-4 shrink-0 text-slate-400" />
+                      ) : type === 'Activity Spy Attempt' ? (
+                        <EyeOff className="h-4 w-4 shrink-0 text-slate-400" />
                       ) : (
                         <Layers className="h-4 w-4 shrink-0 text-slate-400" />
                       )}
@@ -402,7 +430,9 @@ export function ShieldView({
                 placeholder={
                   simType === 'Full-Screen Notification'
                     ? 'e.g. Device diagnostic alert'
-                    : 'e.g. Fullscreen promotion overlay'
+                    : simType === 'Activity Spy Attempt'
+                      ? 'e.g. Overlay probe over AlertShield'
+                      : 'e.g. Fullscreen promotion overlay'
                 }
                 className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-teal-700 focus:outline-none focus:ring-2 focus:ring-teal-700/15"
               />
@@ -443,6 +473,103 @@ export function ShieldView({
             <span>. Protected system packages are never blocked.</span>
           </div>
         </section>
+      </div>
+    </div>
+  );
+}
+
+function PermissionRow({
+  title,
+  description,
+  symbol,
+  enabled,
+  onEnable,
+  onDisable,
+}: {
+  title: string;
+  description: string;
+  symbol: string;
+  enabled: boolean;
+  onEnable: () => void;
+  onDisable: () => void;
+}) {
+  return (
+    <div className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex items-start gap-3.5">
+        <div className="mt-0.5 shrink-0">
+          {enabled ? (
+            <CheckCircle2 className="h-5 w-5 text-teal-700" />
+          ) : (
+            <AlertTriangle className="h-5 w-5 text-amber-600" />
+          )}
+        </div>
+        <div>
+          <div className="flex items-center gap-2">
+            <span className="text-sm font-semibold text-slate-900">{title}</span>
+            <span className="text-xs text-slate-500">
+              · {enabled ? 'Active' : 'Disabled'}
+            </span>
+          </div>
+          <p className="mt-1 text-sm text-slate-600">{description}</p>
+          <p className="mt-1.5 font-mono text-xs text-slate-400">{symbol}</p>
+        </div>
+      </div>
+      <div className="flex shrink-0 items-center gap-2 pl-8 sm:pl-0">
+        {enabled ? (
+          <button
+            type="button"
+            onClick={onDisable}
+            className="rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 whitespace-nowrap shrink-0"
+          >
+            Disable
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={onEnable}
+            className="rounded-lg bg-teal-700 px-3.5 py-2 text-xs font-medium text-white transition-colors hover:bg-teal-800 whitespace-nowrap shrink-0"
+          >
+            Enable
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function PolicyRow({
+  title,
+  description,
+  symbol,
+  checked,
+  onChange,
+}: {
+  title: string;
+  description: string;
+  symbol: string;
+  checked: boolean;
+  onChange: (value: boolean) => void;
+}) {
+  return (
+    <div className="flex items-start justify-between gap-4 p-5">
+      <div className="min-w-0">
+        <div className="flex items-center gap-2">
+          <span className="text-sm font-semibold text-slate-900">{title}</span>
+          <span className="text-xs text-slate-500">
+            · {checked ? 'Enabled' : 'Off'}
+          </span>
+        </div>
+        <p className="mt-1 text-sm text-slate-600">{description}</p>
+        <p className="mt-1.5 font-mono text-xs text-slate-400 break-words">
+          {symbol}
+        </p>
+      </div>
+      <div className="pt-0.5 shrink-0">
+        <ToggleSwitch
+          checked={checked}
+          onChange={onChange}
+          label={`Toggle ${title}`}
+        />
       </div>
     </div>
   );
