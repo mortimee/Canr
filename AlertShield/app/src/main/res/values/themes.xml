@@ -1,0 +1,5 @@
+<resources>
+    <style name="Theme.AlertShield" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:statusBarColor">@color/shield_teal</item>
+    </style>
+</resources>

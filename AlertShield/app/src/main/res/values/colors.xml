@@ -1,0 +1,5 @@
+<resources>
+    <color name="shield_teal">#0F766E</color>
+    <color name="shield_teal_dark">#115E59</color>
+    <color name="shield_surface">#FFFFFF</color>
+</resources>

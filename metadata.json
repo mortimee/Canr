@@ -1,0 +1,6 @@
+{
+  "name": "Remix AlertShield",
+  "description": "Audit full-screen intent and overlay permissions, block intrusive app alerts, inspect suppressed logs, and export the AlertShield Android project.",
+  "requestFramePermissions": [],
+  "majorCapabilities": []
+}

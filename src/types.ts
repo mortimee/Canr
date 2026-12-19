@@ -1,0 +1,62 @@
+export type AlertType =
+  | 'Full-Screen Notification'
+  | 'Fullscreen Overlay'
+  | 'Screen Takeover';
+
+export type TabId = 'shield' | 'apps' | 'logs' | 'android';
+
+export type AppFilter = 'flagged' | 'all' | 'blocked' | 'protected';
+
+export interface AuditedApp {
+  packageName: string;
+  appName: string;
+  requestsFullScreenIntent: boolean;
+  requestsOverlay: boolean;
+  isSystemApp: boolean;
+  isProtected?: boolean;
+  isCustom?: boolean;
+  versionName?: string;
+  note?: string;
+}
+
+export interface AppPermissionOverride {
+  fsiAllowed?: boolean;
+  overlayAllowed?: boolean;
+}
+
+export interface BlockedEvent {
+  id: string;
+  packageName: string;
+  appName: string;
+  type: AlertType;
+  detail: string;
+  timestamp: number;
+}
+
+export interface SimulationResult {
+  id: string;
+  app: AuditedApp;
+  type: AlertType;
+  detail: string;
+  fromLauncher: boolean;
+  intercepted: boolean;
+  reason: string;
+  actionHint?: 'enable-shield' | 'enable-notif' | 'enable-access' | 'block-app' | 'protected' | 'launcher';
+  timestamp: number;
+}
+
+export interface AndroidFileEntry {
+  path: string;
+  language: 'kotlin' | 'xml' | 'gradle' | 'properties' | 'yaml' | 'md' | 'text';
+  content: string;
+}
+
+export interface PersistedShieldState {
+  shieldEnabled: boolean;
+  notifGuardEnabled: boolean;
+  accessGuardEnabled: boolean;
+  blockedPackages: string[];
+  logs: BlockedEvent[];
+  customApps: AuditedApp[];
+  permissionOverrides: Record<string, AppPermissionOverride>;
+}

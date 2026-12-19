@@ -1,0 +1,449 @@
+import { useState } from 'react';
+import {
+  CheckCircle2,
+  AlertTriangle,
+  Shield,
+  ShieldOff,
+  Play,
+  ArrowRight,
+  BellOff,
+  Layers,
+} from 'lucide-react';
+import { AlertType, AuditedApp, BlockedEvent } from '../types';
+import { formatTime } from '../data/appsCatalog';
+import { ToggleSwitch } from './ToggleSwitch';
+
+interface ShieldViewProps {
+  shieldEnabled: boolean;
+  notifGuardEnabled: boolean;
+  accessGuardEnabled: boolean;
+  blockedPackages: string[];
+  logs: BlockedEvent[];
+  apps: AuditedApp[];
+  onToggleShield: (enabled: boolean) => void;
+  onOpenGuardSetup: (guard: 'notif' | 'access') => void;
+  onToggleGuard: (guard: 'notif' | 'access', enabled: boolean) => void;
+  onSimulateAlert: (params: {
+    packageName: string;
+    type: AlertType;
+    detail: string;
+    fromLauncher: boolean;
+  }) => void;
+  onNavigateTab: (tab: 'apps' | 'logs') => void;
+}
+
+const ALERT_TYPES: AlertType[] = [
+  'Full-Screen Notification',
+  'Fullscreen Overlay',
+  'Screen Takeover',
+];
+
+export function ShieldView({
+  shieldEnabled,
+  notifGuardEnabled,
+  accessGuardEnabled,
+  blockedPackages,
+  logs,
+  apps,
+  onToggleShield,
+  onOpenGuardSetup,
+  onToggleGuard,
+  onSimulateAlert,
+  onNavigateTab,
+}: ShieldViewProps) {
+  const defaultApp =
+    apps.find((a) => a.packageName === 'com.android.deviceservice') ?? apps[0];
+
+  const [simPackage, setSimPackage] = useState(defaultApp?.packageName ?? '');
+  const [simType, setSimType] = useState<AlertType>('Full-Screen Notification');
+  const [simDetail, setSimDetail] = useState('');
+  const [fromLauncher, setFromLauncher] = useState(false);
+
+  const allGuardsActive = notifGuardEnabled && accessGuardEnabled;
+  const fullyProtected = shieldEnabled && allGuardsActive;
+
+  const missingGuards = [
+    !notifGuardEnabled ? 'Notification Guard' : null,
+    !accessGuardEnabled ? 'Screen & Overlay Guard' : null,
+  ].filter(Boolean);
+
+  const recentLogs = logs.slice(0, 4);
+
+  const handleRunSimulation = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!simPackage) return;
+    onSimulateAlert({
+      packageName: simPackage,
+      type: simType,
+      detail: simDetail,
+      fromLauncher,
+    });
+  };
+
+  return (
+    <div className="space-y-8">
+      {/* Hero Status Banner */}
+      <section
+        className={`rounded-xl border p-6 transition-colors duration-200 ${
+          fullyProtected
+            ? 'border-teal-200 bg-teal-50/70'
+            : 'border-amber-200 bg-amber-50/70'
+        }`}
+      >
+        <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-start gap-4">
+            <div
+              className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-lg ${
+                fullyProtected
+                  ? 'bg-teal-700 text-white'
+                  : 'bg-amber-600 text-white'
+              }`}
+            >
+              {shieldEnabled ? (
+                <Shield className="h-5 w-5" />
+              ) : (
+                <ShieldOff className="h-5 w-5" />
+              )}
+            </div>
+            <div>
+              <h2 className="text-xl font-semibold tracking-tight text-slate-900">
+                {!shieldEnabled
+                  ? 'Shield Paused'
+                  : allGuardsActive
+                    ? 'Shield Active'
+                    : 'Setup Required'}
+              </h2>
+              <p className="mt-1 text-sm text-slate-700">
+                {!shieldEnabled
+                  ? 'Alert interception is temporarily paused across all blocked apps.'
+                  : allGuardsActive
+                    ? 'Both Android guard services are active and monitoring blocked packages.'
+                    : `Enable ${missingGuards.join(' and ')} to block incoming fullscreen alerts.`}
+              </p>
+              <div className="mt-3 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-slate-600 tabular-nums">
+                <span>{blockedPackages.length} apps blocked</span>
+                <span aria-hidden="true">·</span>
+                <span>{logs.length} alerts suppressed</span>
+                <span aria-hidden="true">·</span>
+                <span>
+                  {apps.filter((a) => a.requestsFullScreenIntent || a.requestsOverlay).length}{' '}
+                  capable apps audited
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-3 self-start sm:self-center">
+            <span className="text-sm font-medium text-slate-800 whitespace-nowrap">
+              {shieldEnabled ? 'On' : 'Off'}
+            </span>
+            <ToggleSwitch
+              checked={shieldEnabled}
+              onChange={onToggleShield}
+              label="Toggle master shield"
+            />
+          </div>
+        </div>
+      </section>
+
+      {/* Main 2-column grid */}
+      <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:items-start">
+        {/* Left: Required Guards + Recent Logs */}
+        <div className="space-y-8 lg:col-span-7">
+          <section>
+            <div className="mb-3 flex items-baseline justify-between">
+              <h3 className="text-base font-semibold text-slate-900">
+                Required Guards
+              </h3>
+              <span className="text-xs text-slate-500 tabular-nums">
+                {(notifGuardEnabled ? 1 : 0) + (accessGuardEnabled ? 1 : 0)} of 2 active
+              </span>
+            </div>
+
+            <div className="divide-y divide-slate-200 rounded-xl border border-slate-200 bg-white">
+              {/* Notification Guard */}
+              <div className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between">
+                <div className="flex items-start gap-3.5">
+                  <div className="mt-0.5 shrink-0">
+                    {notifGuardEnabled ? (
+                      <CheckCircle2 className="h-5 w-5 text-teal-700" />
+                    ) : (
+                      <AlertTriangle className="h-5 w-5 text-amber-600" />
+                    )}
+                  </div>
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <span className="text-sm font-semibold text-slate-900">
+                        Notification Guard
+                      </span>
+                      <span className="text-xs text-slate-500">
+                        · {notifGuardEnabled ? 'Active' : 'Disabled'}
+                      </span>
+                    </div>
+                    <p className="mt-1 text-sm text-slate-600">
+                      Intercepts and cancels intrusive full-screen notifications from blocked apps.
+                    </p>
+                    <p className="mt-1.5 font-mono text-xs text-slate-400">
+                      AlertNotificationInterceptor
+                    </p>
+                  </div>
+                </div>
+                <div className="flex shrink-0 items-center gap-2 pl-8 sm:pl-0">
+                  {notifGuardEnabled ? (
+                    <button
+                      type="button"
+                      onClick={() => onToggleGuard('notif', false)}
+                      className="rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 whitespace-nowrap shrink-0"
+                    >
+                      Disable
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => onOpenGuardSetup('notif')}
+                      className="rounded-lg bg-teal-700 px-3.5 py-2 text-xs font-medium text-white transition-colors hover:bg-teal-800 whitespace-nowrap shrink-0"
+                    >
+                      Enable
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {/* Accessibility Guard */}
+              <div className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between">
+                <div className="flex items-start gap-3.5">
+                  <div className="mt-0.5 shrink-0">
+                    {accessGuardEnabled ? (
+                      <CheckCircle2 className="h-5 w-5 text-teal-700" />
+                    ) : (
+                      <AlertTriangle className="h-5 w-5 text-amber-600" />
+                    )}
+                  </div>
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <span className="text-sm font-semibold text-slate-900">
+                        Screen &amp; Overlay Guard
+                      </span>
+                      <span className="text-xs text-slate-500">
+                        · {accessGuardEnabled ? 'Active' : 'Disabled'}
+                      </span>
+                    </div>
+                    <p className="mt-1 text-sm text-slate-600">
+                      Detects and dismisses fullscreen popups and system overlay takeovers.
+                    </p>
+                    <p className="mt-1.5 font-mono text-xs text-slate-400">
+                      AlertGuardAccessibilityService
+                    </p>
+                  </div>
+                </div>
+                <div className="flex shrink-0 items-center gap-2 pl-8 sm:pl-0">
+                  {accessGuardEnabled ? (
+                    <button
+                      type="button"
+                      onClick={() => onToggleGuard('access', false)}
+                      className="rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 whitespace-nowrap shrink-0"
+                    >
+                      Disable
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => onOpenGuardSetup('access')}
+                      className="rounded-lg bg-teal-700 px-3.5 py-2 text-xs font-medium text-white transition-colors hover:bg-teal-800 whitespace-nowrap shrink-0"
+                    >
+                      Enable
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+          </section>
+
+          {/* Recent Suppressed Activity */}
+          <section>
+            <div className="mb-3 flex items-center justify-between">
+              <h3 className="text-base font-semibold text-slate-900">
+                Recent Suppressed Alerts
+              </h3>
+              <button
+                type="button"
+                onClick={() => onNavigateTab('logs')}
+                className="inline-flex items-center gap-1 text-xs font-medium text-teal-700 transition-colors hover:text-teal-800 whitespace-nowrap shrink-0"
+              >
+                View all logs
+                <ArrowRight className="h-3.5 w-3.5" />
+              </button>
+            </div>
+
+            {recentLogs.length === 0 ? (
+              <div className="rounded-xl border border-slate-200 bg-white p-6 text-center">
+                <p className="text-sm text-slate-600">
+                  No fullscreen alerts blocked yet. Run a test alert to see how AlertShield responds.
+                </p>
+              </div>
+            ) : (
+              <div className="divide-y divide-slate-200 rounded-xl border border-slate-200 bg-white">
+                {recentLogs.map((log) => (
+                  <div
+                    key={log.id}
+                    className="flex items-start justify-between gap-4 px-5 py-3.5"
+                  >
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                        <span className="text-sm font-medium text-slate-900 truncate">
+                          {log.appName}
+                        </span>
+                        <span className="text-xs text-slate-400" aria-hidden="true">
+                          ·
+                        </span>
+                        <span className="text-xs font-medium text-teal-700">
+                          {log.type}
+                        </span>
+                      </div>
+                      <p className="mt-0.5 text-xs text-slate-500 truncate">
+                        {log.detail}
+                      </p>
+                    </div>
+                    <span className="shrink-0 font-mono text-xs text-slate-400 tabular-nums">
+                      {formatTime(log.timestamp)}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+        </div>
+
+        {/* Right: Interactive Alert Simulator */}
+        <section className="rounded-xl border border-slate-200 bg-white p-6 lg:col-span-5">
+          <div className="mb-5 flex items-start justify-between gap-3">
+            <div>
+              <h3 className="text-base font-semibold text-slate-900">
+                Test Alert Simulator
+              </h3>
+              <p className="mt-1 text-sm text-slate-600">
+                Verify your block rules and guard services before deploying to a device.
+              </p>
+            </div>
+          </div>
+
+          <form onSubmit={handleRunSimulation} className="space-y-4">
+            <div>
+              <label
+                htmlFor="sim-app"
+                className="mb-1.5 block text-xs font-medium text-slate-700"
+              >
+                Source app
+              </label>
+              <select
+                id="sim-app"
+                value={simPackage}
+                onChange={(e) => setSimPackage(e.target.value)}
+                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 focus:border-teal-700 focus:outline-none focus:ring-2 focus:ring-teal-700/15"
+              >
+                {apps.map((app) => {
+                  const isBlocked = blockedPackages.includes(app.packageName);
+                  const suffix = app.isProtected
+                    ? 'Protected'
+                    : isBlocked
+                      ? 'Blocked'
+                      : 'Allowed';
+                  return (
+                    <option key={app.packageName} value={app.packageName}>
+                      {app.appName} — {suffix}
+                    </option>
+                  );
+                })}
+              </select>
+            </div>
+
+            <div>
+              <span className="mb-1.5 block text-xs font-medium text-slate-700">
+                Alert type
+              </span>
+              <div className="grid grid-cols-1 gap-2">
+                {ALERT_TYPES.map((type) => {
+                  const active = simType === type;
+                  return (
+                    <button
+                      key={type}
+                      type="button"
+                      onClick={() => setSimType(type)}
+                      className={`flex items-center justify-between rounded-lg border px-3.5 py-2.5 text-left text-sm transition-colors ${
+                        active
+                          ? 'border-teal-700 bg-teal-50/70 font-medium text-teal-900'
+                          : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                      }`}
+                    >
+                      <span>{type}</span>
+                      {type === 'Full-Screen Notification' ? (
+                        <BellOff className="h-4 w-4 shrink-0 text-slate-400" />
+                      ) : (
+                        <Layers className="h-4 w-4 shrink-0 text-slate-400" />
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div>
+              <label
+                htmlFor="sim-detail"
+                className="mb-1.5 block text-xs font-medium text-slate-700"
+              >
+                Alert title or detail (optional)
+              </label>
+              <input
+                id="sim-detail"
+                type="text"
+                value={simDetail}
+                onChange={(e) => setSimDetail(e.target.value)}
+                placeholder={
+                  simType === 'Full-Screen Notification'
+                    ? 'e.g. Device diagnostic alert'
+                    : 'e.g. Fullscreen promotion overlay'
+                }
+                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-teal-700 focus:outline-none focus:ring-2 focus:ring-teal-700/15"
+              />
+            </div>
+
+            {simType === 'Screen Takeover' && (
+              <label className="flex items-start gap-2.5 rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs text-slate-700">
+                <input
+                  type="checkbox"
+                  checked={fromLauncher}
+                  onChange={(e) => setFromLauncher(e.target.checked)}
+                  className="mt-0.5 h-4 w-4 rounded border-slate-300 accent-teal-700"
+                />
+                <span>
+                  Launched directly from Home launcher (user-initiated opens are allowed by AlertGuardAccessibilityService).
+                </span>
+              </label>
+            )}
+
+            <button
+              type="submit"
+              className="flex w-full items-center justify-center gap-2 rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-slate-800 whitespace-nowrap"
+            >
+              <Play className="h-4 w-4" />
+              Trigger Test Alert
+            </button>
+          </form>
+
+          <div className="mt-5 border-t border-slate-100 pt-4 text-xs text-slate-500">
+            <span>Blocked apps are managed in the </span>
+            <button
+              type="button"
+              onClick={() => onNavigateTab('apps')}
+              className="font-medium text-teal-700 underline-offset-2 hover:underline"
+            >
+              Apps Audit list
+            </button>
+            <span>. Protected system packages are never blocked.</span>
+          </div>
+        </section>
+      </div>
+    </div>
+  );
+}
