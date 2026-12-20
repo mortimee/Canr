@@ -614,14 +614,30 @@ fun AppAuditTab(
     onRemoveCustom: (String) -> Unit
 ) {
     var query by remember { mutableStateOf("") }
-    var onlyFlagged by remember { mutableStateOf(true) }
-    val filtered = remember(apps, query, onlyFlagged) {
-        apps.filter { app ->
+    var activeFilter by remember { mutableStateOf("all") }
+    var showUids by remember { mutableStateOf(true) }
+    var sortByUid by remember { mutableStateOf(false) }
+
+    val filtered = remember(apps, query, activeFilter, sortByUid) {
+        val base = apps.filter { app ->
+            val matchesFilter = when (activeFilter) {
+                "system" -> app.isSystemApp
+                "samsung" -> app.isSamsungApp
+                "kernel" -> app.isKernelOrCore
+                "flagged" -> !app.isKernelOrCore && (app.requestsFullScreenIntent || app.requestsOverlay)
+                else -> true
+            }
+            val uidText = if (app.uid >= 0) "uid ${app.uid} ${app.uidLabel}" else ""
             val matchesQuery = query.isBlank() ||
                 app.appName.contains(query, ignoreCase = true) ||
-                app.packageName.contains(query, ignoreCase = true)
-            val matchesFlag = !onlyFlagged || app.requestsFullScreenIntent || app.requestsOverlay
-            matchesQuery && matchesFlag
+                app.packageName.contains(query, ignoreCase = true) ||
+                uidText.contains(query, ignoreCase = true)
+            matchesFilter && matchesQuery
+        }
+        if (sortByUid) {
+            base.sortedWith(compareBy<AuditedApp> { if (it.uid >= 0) it.uid else 99999 }.thenBy { it.appName.lowercase() })
+        } else {
+            base
         }
     }
 
@@ -629,15 +645,60 @@ fun AppAuditTab(
         OutlinedTextField(
             value = query,
             onValueChange = { query = it },
-            label = { Text("Search apps") },
+            label = { Text("Search app, Samsung, KG Agent, or UID") },
             singleLine = true,
             modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)
         )
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
             FilterChip(
-                selected = onlyFlagged,
-                onClick = { onlyFlagged = !onlyFlagged },
-                label = { Text("Only FSI / Overlay Capable") }
+                selected = activeFilter == "all",
+                onClick = { activeFilter = "all" },
+                label = { Text("All (${apps.size})") }
+            )
+            FilterChip(
+                selected = activeFilter == "system",
+                onClick = { activeFilter = "system" },
+                label = { Text("System") }
+            )
+            FilterChip(
+                selected = activeFilter == "samsung",
+                onClick = { activeFilter = "samsung" },
+                label = { Text("Samsung") }
+            )
+            FilterChip(
+                selected = activeFilter == "kernel",
+                onClick = { activeFilter = "kernel" },
+                label = { Text("Kernel/UIDs") }
+            )
+            FilterChip(
+                selected = activeFilter == "flagged",
+                onClick = { activeFilter = "flagged" },
+                label = { Text("FSI / Overlay") }
+            )
+        }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .padding(bottom = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            FilterChip(
+                selected = showUids,
+                onClick = { showUids = !showUids },
+                label = { Text(if (showUids) "UIDs Shown" else "Show UIDs") }
+            )
+            FilterChip(
+                selected = sortByUid,
+                onClick = { sortByUid = !sortByUid },
+                label = { Text("Sort by UID") }
             )
         }
         if (isLoading) {
@@ -658,6 +719,20 @@ fun AppAuditTab(
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
+                                    if (showUids) {
+                                        val uidDisplay = if (app.uid >= 0) "UID ${app.uid} • ${app.uidLabel}" else "UID auto • ${app.uidLabel}"
+                                        val tag = when {
+                                            app.isKernelOrCore -> " • Kernel/OS"
+                                            app.isSamsungApp -> " • Samsung"
+                                            app.isSystemApp -> " • System"
+                                            else -> ""
+                                        }
+                                        Text(
+                                            uidDisplay + tag,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.primary
+                                        )
+                                    }
                                 }
                                 val isProtected = app.packageName in RuleRepository.protectedPackages
                                 if (app.isCustom) {
@@ -665,7 +740,13 @@ fun AppAuditTab(
                                         Icon(Icons.Default.Delete, contentDescription = "Remove app")
                                     }
                                 }
-                                if (isProtected) {
+                                if (app.isKernelOrCore) {
+                                    Text(
+                                        "Read-only",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                } else if (isProtected) {
                                     Text(
                                         "Protected",
                                         style = MaterialTheme.typography.labelMedium,
@@ -678,7 +759,7 @@ fun AppAuditTab(
                                     )
                                 }
                             }
-                            if (app.requestsFullScreenIntent || app.requestsOverlay) {
+                            if (!app.isKernelOrCore && (app.requestsFullScreenIntent || app.requestsOverlay)) {
                                 Spacer(Modifier.height(8.dp))
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     if (app.requestsFullScreenIntent) {

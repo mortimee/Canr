@@ -8,7 +8,14 @@ export type GuardSetupId = 'notif' | 'access' | 'overlay' | 'writeSettings' | 'u
 
 export type TabId = 'shield' | 'apps' | 'logs' | 'android';
 
-export type AppFilter = 'flagged' | 'all' | 'blocked' | 'protected';
+export type AppFilter =
+  | 'all'
+  | 'system'
+  | 'samsung'
+  | 'kernel'
+  | 'flagged'
+  | 'blocked'
+  | 'protected';
 
 export interface AuditedApp {
   packageName: string;
@@ -18,6 +25,10 @@ export interface AuditedApp {
   isSystemApp: boolean;
   isProtected?: boolean;
   isCustom?: boolean;
+  uid?: number;
+  uidLabel?: string;
+  vendor?: 'android' | 'samsung' | 'kernel' | 'third-party';
+  isKernelOrCoreUid?: boolean;
   versionName?: string;
   note?: string;
 }

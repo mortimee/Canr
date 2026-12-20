@@ -23,19 +23,90 @@ data class AuditedApp(
     val requestsFullScreenIntent: Boolean,
     val requestsOverlay: Boolean,
     val isSystemApp: Boolean,
+    val uid: Int = -1,
+    val uidLabel: String = "app",
+    val isSamsungApp: Boolean = false,
+    val isKernelOrCore: Boolean = false,
     val isCustom: Boolean = false
 )
 
 object PermissionAuditor {
-    private val alwaysListedPackages = mapOf(
-        "com.android.deviceservice" to AuditedApp(
-            packageName = "com.android.deviceservice",
-            appName = "Device Service",
-            requestsFullScreenIntent = true,
-            requestsOverlay = true,
-            isSystemApp = true
-        )
+    private val kernelAndCoreUids = listOf(
+        AuditedApp("kernel:linux", "Linux Kernel / root", false, false, true, uid = 0, uidLabel = "root / kernel", isKernelOrCore = true),
+        AuditedApp("kernel:system_server", "Android System Server", false, true, true, uid = 1000, uidLabel = "system", isKernelOrCore = true),
+        AuditedApp("kernel:radio", "Radio / RIL Daemon", false, false, true, uid = 1001, uidLabel = "radio", isKernelOrCore = true),
+        AuditedApp("kernel:bluetooth", "Bluetooth Subsystem", false, false, true, uid = 1002, uidLabel = "bluetooth", isKernelOrCore = true),
+        AuditedApp("kernel:graphics", "SurfaceFlinger / Graphics", false, true, true, uid = 1003, uidLabel = "graphics", isKernelOrCore = true),
+        AuditedApp("kernel:audio", "Audio Server", false, false, true, uid = 1005, uidLabel = "audio", isKernelOrCore = true),
+        AuditedApp("kernel:logd", "System Log Daemon (logd)", false, false, true, uid = 1036, uidLabel = "logd", isKernelOrCore = true),
+        AuditedApp("kernel:shell", "ADB Shell Daemon", false, false, true, uid = 2000, uidLabel = "shell", isKernelOrCore = true)
     )
+
+    private val alwaysListedPackages = mapOf(
+        "com.android.deviceservice" to AuditedApp("com.android.deviceservice", "Device Service", true, true, true, uid = 1000, uidLabel = "system"),
+        "com.samsung.android.kgclient" to AuditedApp("com.samsung.android.kgclient", "KG Agent (Knox Guard Client)", true, true, true, uid = 1000, uidLabel = "system", isSamsungApp = true),
+        "com.samsung.android.rlc" to AuditedApp("com.samsung.android.rlc", "Remote Lock Control (RLC)", true, true, true, uid = 1000, uidLabel = "system", isSamsungApp = true),
+        "com.samsung.klmsagent" to AuditedApp("com.samsung.klmsagent", "KLMS Agent (Knox License)", false, true, true, uid = 1000, uidLabel = "system", isSamsungApp = true),
+        "com.samsung.android.knox.containercore" to AuditedApp("com.samsung.android.knox.containercore", "Knox Container Core", false, true, true, uid = 1000, uidLabel = "system", isSamsungApp = true),
+        "com.samsung.android.knox.attestation" to AuditedApp("com.samsung.android.knox.attestation", "Knox Attestation", false, false, true, uid = 1000, uidLabel = "system", isSamsungApp = true),
+        "com.samsung.android.knox.analytics.uploader" to AuditedApp("com.samsung.android.knox.analytics.uploader", "Knox Analytics Uploader", false, false, true, uid = 1000, uidLabel = "system", isSamsungApp = true),
+        "com.sec.enterprise.knox.cloudmdm.smdms" to AuditedApp("com.sec.enterprise.knox.cloudmdm.smdms", "Knox Cloud MDM (smdms)", true, true, true, uid = 1000, uidLabel = "system", isSamsungApp = true),
+        "com.samsung.android.mdm" to AuditedApp("com.samsung.android.mdm", "Samsung MDM App", false, true, true, uid = 1000, uidLabel = "system", isSamsungApp = true),
+        "com.samsung.android.app.omcagent" to AuditedApp("com.samsung.android.app.omcagent", "OMC Agent", false, true, true, uid = 1000, uidLabel = "system", isSamsungApp = true),
+        "com.samsung.android.cidmanager" to AuditedApp("com.samsung.android.cidmanager", "CID Manager", false, true, true, uid = 1000, uidLabel = "system", isSamsungApp = true),
+        "com.samsung.android.svcagent" to AuditedApp("com.samsung.android.svcagent", "Samsung SVC Agent", false, true, true, uid = 1000, uidLabel = "system", isSamsungApp = true),
+        "com.samsung.android.dqagent" to AuditedApp("com.samsung.android.dqagent", "Device Quality Agent", false, false, true, uid = 1000, uidLabel = "system", isSamsungApp = true),
+        "com.samsung.android.diagmonagent" to AuditedApp("com.samsung.android.diagmonagent", "DiagMonAgent", false, false, true, uid = 1000, uidLabel = "system", isSamsungApp = true),
+        "com.wssyncmldm" to AuditedApp("com.wssyncmldm", "Software Update (FOTA)", true, true, true, uid = 1000, uidLabel = "system", isSamsungApp = true),
+        "com.sec.android.soagent" to AuditedApp("com.sec.android.soagent", "Software Update Agent", true, false, true, uid = 1000, uidLabel = "system", isSamsungApp = true),
+        "com.samsung.android.sdm.config" to AuditedApp("com.samsung.android.sdm.config", "Configuration Update", false, false, true, uid = 1000, uidLabel = "system", isSamsungApp = true),
+        "com.samsung.android.fmm" to AuditedApp("com.samsung.android.fmm", "Find My Mobile", true, true, true, uid = 1000, uidLabel = "system", isSamsungApp = true),
+        "com.samsung.android.lool" to AuditedApp("com.samsung.android.lool", "Device Care", false, true, true, uid = 1000, uidLabel = "system", isSamsungApp = true),
+        "com.samsung.android.sm.devicesecurity" to AuditedApp("com.samsung.android.sm.devicesecurity", "Device Protection", false, true, true, uid = 1000, uidLabel = "system", isSamsungApp = true),
+        "com.samsung.android.rubin.app" to AuditedApp("com.samsung.android.rubin.app", "Customization Service", false, false, true, uid = -1, uidLabel = "app", isSamsungApp = true),
+        "com.samsung.android.osp.app" to AuditedApp("com.samsung.android.osp.app", "Samsung Account", true, true, true, uid = -1, uidLabel = "app", isSamsungApp = true),
+        "com.samsung.android.mobileservice" to AuditedApp("com.samsung.android.mobileservice", "Samsung Experience Service", false, true, true, uid = -1, uidLabel = "app", isSamsungApp = true),
+        "com.samsung.android.bixby.agent" to AuditedApp("com.samsung.android.bixby.agent", "Bixby Voice", true, true, true, uid = -1, uidLabel = "app", isSamsungApp = true),
+        "com.samsung.android.app.spage" to AuditedApp("com.samsung.android.app.spage", "Samsung Free", false, false, true, uid = -1, uidLabel = "app", isSamsungApp = true),
+        "com.samsung.android.app.routines" to AuditedApp("com.samsung.android.app.routines", "Modes and Routines", false, true, true, uid = -1, uidLabel = "app", isSamsungApp = true),
+        "com.samsung.android.game.gos" to AuditedApp("com.samsung.android.game.gos", "Game Optimizing Service", false, true, true, uid = 1000, uidLabel = "system", isSamsungApp = true),
+        "com.samsung.android.beaconmanager" to AuditedApp("com.samsung.android.beaconmanager", "SmartThings Framework", false, true, true, uid = -1, uidLabel = "app", isSamsungApp = true),
+        "com.samsung.android.allshare.service.mediashare" to AuditedApp("com.samsung.android.allshare.service.mediashare", "Smart View / Nearby Service", false, true, true, uid = -1, uidLabel = "app", isSamsungApp = true),
+        "com.samsung.android.smartswitchassistant" to AuditedApp("com.samsung.android.smartswitchassistant", "Smart Switch Agent", false, true, true, uid = 1000, uidLabel = "system", isSamsungApp = true),
+        "com.samsung.android.forest" to AuditedApp("com.samsung.android.forest", "Digital Wellbeing", false, true, true, uid = 1000, uidLabel = "system", isSamsungApp = true),
+        "com.samsung.android.privateshare" to AuditedApp("com.samsung.android.privateshare", "Private Share", false, false, true, uid = -1, uidLabel = "app", isSamsungApp = true),
+        "com.samsung.android.app.smartcapture" to AuditedApp("com.samsung.android.app.smartcapture", "Samsung Capture", false, true, true, uid = -1, uidLabel = "app", isSamsungApp = true),
+        "com.samsung.android.themestore" to AuditedApp("com.samsung.android.themestore", "Galaxy Themes", false, false, true, uid = -1, uidLabel = "app", isSamsungApp = true),
+        "com.sec.android.app.samsungapps" to AuditedApp("com.sec.android.app.samsungapps", "Galaxy Store", true, true, true, uid = -1, uidLabel = "app", isSamsungApp = true),
+        "com.sec.android.app.launcher" to AuditedApp("com.sec.android.app.launcher", "One UI Home", false, true, true, uid = -1, uidLabel = "app", isSamsungApp = true),
+        "com.sec.imsservice" to AuditedApp("com.sec.imsservice", "Samsung IMS Service", false, false, true, uid = 1000, uidLabel = "system", isSamsungApp = true),
+        "com.sec.android.daemonapp" to AuditedApp("com.sec.android.daemonapp", "Samsung Weather Daemon", false, false, true, uid = -1, uidLabel = "app", isSamsungApp = true),
+        "com.samsung.android.messaging" to AuditedApp("com.samsung.android.messaging", "Samsung Messages", true, true, true, uid = -1, uidLabel = "app", isSamsungApp = true),
+        "com.samsung.android.calendar" to AuditedApp("com.samsung.android.calendar", "Samsung Calendar", true, false, true, uid = -1, uidLabel = "app", isSamsungApp = true),
+        "com.samsung.android.app.contacts" to AuditedApp("com.samsung.android.app.contacts", "Samsung Contacts", false, true, true, uid = -1, uidLabel = "app", isSamsungApp = true),
+        "com.samsung.android.dialer" to AuditedApp("com.samsung.android.dialer", "Samsung Phone", true, true, true, uid = 1001, uidLabel = "radio", isSamsungApp = true),
+        "com.sec.android.app.clockpackage" to AuditedApp("com.sec.android.app.clockpackage", "Samsung Clock", true, false, true, uid = -1, uidLabel = "app", isSamsungApp = true)
+    )
+
+    fun resolveUidLabel(uid: Int, isKernelOrCore: Boolean = false): String {
+        return when (uid) {
+            0 -> "root / kernel"
+            1000 -> "system"
+            1001 -> "radio"
+            1002 -> "bluetooth"
+            1003 -> "graphics"
+            1005 -> "audio"
+            1036 -> "logd"
+            2000 -> "shell"
+            else -> if (isKernelOrCore) "kernel / core" else "app"
+        }
+    }
+
+    fun isSamsungPackage(packageName: String): Boolean {
+        return packageName.startsWith("com.samsung.") ||
+            packageName.startsWith("com.sec.") ||
+            packageName == "com.wssyncmldm"
+    }
 
     fun scanInstalledApps(
         context: Context,
@@ -60,6 +131,7 @@ object PermissionAuditor {
             val appInfo = pkgInfo.applicationInfo ?: return@mapNotNull null
             val isSystem = (appInfo.flags and ApplicationInfo.FLAG_SYSTEM) != 0 ||
                 (appInfo.flags and ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) != 0
+            val appUid = appInfo.uid
             val label = pm.getApplicationLabel(appInfo).toString()
 
             AuditedApp(
@@ -67,9 +139,16 @@ object PermissionAuditor {
                 appName = if (label.isNotBlank()) label else pkgName,
                 requestsFullScreenIntent = hasFsi,
                 requestsOverlay = hasOverlay || isSystem,
-                isSystemApp = isSystem
+                isSystemApp = isSystem,
+                uid = appUid,
+                uidLabel = resolveUidLabel(appUid),
+                isSamsungApp = isSamsungPackage(pkgName)
             )
         }.associateBy { it.packageName }.toMutableMap()
+
+        kernelAndCoreUids.forEach { entry ->
+            discovered[entry.packageName] = entry
+        }
 
         alwaysListedPackages.forEach { (pkg, fallback) ->
             if (pkg !in discovered) discovered[pkg] = fallback
@@ -83,19 +162,26 @@ object PermissionAuditor {
                     requestsFullScreenIntent = entry.requestsFullScreenIntent,
                     requestsOverlay = entry.requestsOverlay,
                     isSystemApp = entry.isSystemApp,
+                    uid = -1,
+                    uidLabel = if (entry.isSystemApp) "system" else "app",
+                    isSamsungApp = isSamsungPackage(entry.packageName),
                     isCustom = true
                 )
             }
         }
 
         return discovered.values.sortedWith(
-            compareByDescending<AuditedApp> { it.isSystemApp }
+            compareByDescending<AuditedApp> { it.isKernelOrCore }
+                .thenByDescending { it.isSystemApp }
                 .thenByDescending { it.requestsFullScreenIntent || it.requestsOverlay }
                 .thenBy { it.appName.lowercase() }
         )
     }
 
     fun getAppName(context: Context, packageName: String): String {
+        if (packageName.startsWith("kernel:")) {
+            return kernelAndCoreUids.firstOrNull { it.packageName == packageName }?.appName ?: packageName
+        }
         return try {
             val pm = context.packageManager
             val info = pm.getApplicationInfo(packageName, 0)

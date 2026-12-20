@@ -147,9 +147,13 @@ object RuleRepository {
             .edit().putString(KEY_IP_PREFERENCE, preference).apply()
     }
 
+    fun isReadOnlyKernelPackage(packageName: String): Boolean {
+        return packageName.startsWith("kernel:")
+    }
+
     fun togglePackageBlock(context: Context, packageName: String) {
         init(context)
-        if (packageName in protectedPackages || packageName == context.packageName) return
+        if (packageName in protectedPackages || isReadOnlyKernelPackage(packageName) || packageName == context.packageName) return
         val updated = _blockedPackages.value.toMutableSet()
         if (packageName in updated) updated.remove(packageName) else updated.add(packageName)
         _blockedPackages.value = updated
@@ -159,7 +163,7 @@ object RuleRepository {
 
     fun addCustomApp(context: Context, entry: CustomAppEntry, blockImmediately: Boolean = true) {
         init(context)
-        if (entry.packageName in protectedPackages || entry.packageName == context.packageName) return
+        if (entry.packageName in protectedPackages || isReadOnlyKernelPackage(entry.packageName) || entry.packageName == context.packageName) return
         val updatedCustom = (_customApps.value.filterNot { it.packageName == entry.packageName } + entry)
         _customApps.value = updatedCustom
         val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -209,6 +213,7 @@ object RuleRepository {
         init(context)
         return _isShieldEnabled.value &&
             packageName !in protectedPackages &&
+            !isReadOnlyKernelPackage(packageName) &&
             packageName != context.packageName &&
             packageName in _blockedPackages.value
     }
