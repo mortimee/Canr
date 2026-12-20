@@ -20,22 +20,31 @@ jobs:
           java-version: '17'
 
       - name: Set up Android SDK 35
-        uses: android-actions/setup-android@v3
+        uses: android-actions/setup-android@v4
         with:
-          packages: |
-            platform-tools
-            platforms;android-35
-            build-tools;35.0.0
+          packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
 
-      - name: Configure local.properties
+      - name: Detect project directory and configure local.properties
         run: |
-          if [ ! -d "AlertShield" ]; then
-            echo "Error: AlertShield folder not found in repository root."
+          if [ -f "AlertShield/settings.gradle.kts" ]; then
+            PROJECT_DIR="AlertShield"
+          elif [ -f "settings.gradle.kts" ]; then
+            PROJECT_DIR="."
+          else
+            echo "Error: settings.gradle.kts not found in repo root or AlertShield/."
             ls -la
             exit 1
           fi
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
           SDK_DIR="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
-          echo "sdk.dir=$SDK_DIR" > AlertShield/local.properties
+          if [ -z "$SDK_DIR" ]; then
+            echo "Error: ANDROID_HOME / ANDROID_SDK_ROOT is not set."
+            exit 1
+          fi
+          echo "sdk.dir=$SDK_DIR" > "$PROJECT_DIR/local.properties"
+          if command -v sdkmanager >/dev/null 2>&1; then
+            yes | sdkmanager --licenses >/dev/null 2>&1 || true
+          fi
 
       - name: Set up Gradle 8.9
         uses: gradle/actions/setup-gradle@v4
@@ -43,12 +52,12 @@ jobs:
           gradle-version: '8.9'
 
       - name: Build Debug APK
-        working-directory: AlertShield
+        working-directory: ${{ env.PROJECT_DIR }}
         run: gradle assembleDebug --no-daemon --stacktrace
 
       - name: Upload Debug APK
         uses: actions/upload-artifact@v4
         with:
           name: AlertShield-debug-apk
-          path: AlertShield/app/build/outputs/apk/debug/app-debug.apk
+          path: ${{ env.PROJECT_DIR }}/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
