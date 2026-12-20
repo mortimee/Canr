@@ -26,6 +26,8 @@ export function getDefaultState(): PersistedShieldState {
     lockScreenLaunchEnabled: true,
     antiSpyEnabled: true,
     hideFromRecentsEnabled: true,
+    standbyEnabled: true,
+    ipPreference: 'dual',
     blockedPackages: ['com.android.deviceservice', 'com.flashdeals.alerts'],
     logs: [
       {
@@ -93,6 +95,14 @@ export function loadShieldState(): PersistedShieldState {
         typeof parsed.hideFromRecentsEnabled === 'boolean'
           ? parsed.hideFromRecentsEnabled
           : defaults.hideFromRecentsEnabled,
+      standbyEnabled:
+        typeof parsed.standbyEnabled === 'boolean'
+          ? parsed.standbyEnabled
+          : defaults.standbyEnabled,
+      ipPreference:
+        parsed.ipPreference === 'ipv4' || parsed.ipPreference === 'ipv6' || parsed.ipPreference === 'dual'
+          ? parsed.ipPreference
+          : defaults.ipPreference,
       blockedPackages: Array.isArray(parsed.blockedPackages)
         ? parsed.blockedPackages.filter(
             (pkg) => typeof pkg === 'string' && !isProtectedPackage(pkg),
@@ -203,6 +213,20 @@ export function evaluateSimulatedAlert(params: {
     };
   }
 
+  if (!state.standbyEnabled) {
+    return {
+      id,
+      app,
+      type,
+      detail: normalizedDetail,
+      fromLauncher,
+      intercepted: false,
+      reason: 'Standby Foreground Service is disabled, allowing alerts when backgrounded.',
+      actionHint: 'enable-standby',
+      timestamp,
+    };
+  }
+
   if (type === 'Activity Spy Attempt') {
     if (!state.antiSpyEnabled) {
       return {
@@ -241,8 +265,7 @@ export function evaluateSimulatedAlert(params: {
       detail: normalizedDetail,
       fromLauncher,
       intercepted: true,
-      reason:
-        'Anti-Spy Activity Shield blocked screen capture with FLAG_SECURE, hid untrusted overlays via HIDE_OVERLAY_WINDOWS, and AlertGuardAccessibilityService dismissed the intrusive overlay covering AlertShield.',
+      reason: `Anti-Spy Activity Shield blocked screen capture with FLAG_SECURE (IPv4/IPv6 setting: ${state.ipPreference.toUpperCase()}) and AlertGuardAccessibilityService dismissed the intrusive overlay covering AlertShield.`,
       timestamp,
     };
   }
@@ -308,10 +331,10 @@ export function evaluateSimulatedAlert(params: {
 
   const interceptReason =
     type === 'Full-Screen Notification'
-      ? 'AlertNotificationInterceptor cancelled the notification containing a fullScreenIntent.'
+      ? `AlertNotificationInterceptor cancelled the notification containing a fullScreenIntent (IPv4/IPv6: ${state.ipPreference.toUpperCase()}).`
       : type === 'Fullscreen Overlay'
-        ? 'AlertGuardAccessibilityService detected a TYPE_SYSTEM overlay covering ≥45% of the display and triggered BACK.'
-        : 'AlertGuardAccessibilityService detected an unexpected fullscreen activity takeover and triggered BACK.';
+        ? `AlertGuardAccessibilityService detected a TYPE_SYSTEM overlay covering ≥45% of the display and triggered BACK (IPv4/IPv6: ${state.ipPreference.toUpperCase()}).`
+        : `AlertGuardAccessibilityService detected an unexpected fullscreen activity takeover and triggered BACK (IPv4/IPv6: ${state.ipPreference.toUpperCase()}).`;
 
   return {
     id,

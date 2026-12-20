@@ -37,6 +37,8 @@ object RuleRepository {
     private const val KEY_LOCK_SCREEN_LAUNCH = "lock_screen_launch_enabled"
     private const val KEY_ANTI_SPY_ENABLED = "anti_spy_enabled"
     private const val KEY_HIDE_RECENTS_ENABLED = "hide_recents_enabled"
+    private const val KEY_STANDBY_ENABLED = "standby_enabled"
+    private const val KEY_IP_PREFERENCE = "ip_preference"
     private const val KEY_BLOCKED_PACKAGES = "blocked_packages"
     private const val KEY_LOGS = "blocked_logs"
     private const val KEY_CUSTOM_APPS = "custom_apps"
@@ -68,6 +70,12 @@ object RuleRepository {
     private val _hideFromRecentsEnabled = MutableStateFlow(true)
     val hideFromRecentsEnabled: StateFlow<Boolean> = _hideFromRecentsEnabled.asStateFlow()
 
+    private val _standbyEnabled = MutableStateFlow(true)
+    val standbyEnabled: StateFlow<Boolean> = _standbyEnabled.asStateFlow()
+
+    private val _ipPreference = MutableStateFlow("dual")
+    val ipPreference: StateFlow<String> = _ipPreference.asStateFlow()
+
     private val _blockedPackages = MutableStateFlow<Set<String>>(emptySet())
     val blockedPackages: StateFlow<Set<String>> = _blockedPackages.asStateFlow()
 
@@ -87,6 +95,8 @@ object RuleRepository {
         _lockScreenLaunchEnabled.value = prefs.getBoolean(KEY_LOCK_SCREEN_LAUNCH, true)
         _antiSpyEnabled.value = prefs.getBoolean(KEY_ANTI_SPY_ENABLED, true)
         _hideFromRecentsEnabled.value = prefs.getBoolean(KEY_HIDE_RECENTS_ENABLED, true)
+        _standbyEnabled.value = prefs.getBoolean(KEY_STANDBY_ENABLED, true)
+        _ipPreference.value = prefs.getString(KEY_IP_PREFERENCE, "dual") ?: "dual"
         _blockedPackages.value =
             prefs.getStringSet(KEY_BLOCKED_PACKAGES, defaultBlockedPackages)?.toSet()
                 ?: defaultBlockedPackages
@@ -121,6 +131,20 @@ object RuleRepository {
         _hideFromRecentsEnabled.value = enabled
         context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .edit().putBoolean(KEY_HIDE_RECENTS_ENABLED, enabled).apply()
+    }
+
+    fun setStandbyEnabled(context: Context, enabled: Boolean) {
+        init(context)
+        _standbyEnabled.value = enabled
+        context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit().putBoolean(KEY_STANDBY_ENABLED, enabled).apply()
+    }
+
+    fun setIpPreference(context: Context, preference: String) {
+        init(context)
+        _ipPreference.value = preference
+        context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit().putString(KEY_IP_PREFERENCE, preference).apply()
     }
 
     fun togglePackageBlock(context: Context, packageName: String) {

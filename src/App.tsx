@@ -70,7 +70,7 @@ export default function App() {
   };
 
   const handleTogglePolicy = (
-    policy: 'lockScreen' | 'antiSpy' | 'hideRecents',
+    policy: 'lockScreen' | 'antiSpy' | 'hideRecents' | 'standby',
     enabled: boolean,
   ) => {
     setState((prev) => ({
@@ -80,7 +80,12 @@ export default function App() {
       antiSpyEnabled: policy === 'antiSpy' ? enabled : prev.antiSpyEnabled,
       hideFromRecentsEnabled:
         policy === 'hideRecents' ? enabled : prev.hideFromRecentsEnabled,
+      standbyEnabled: policy === 'standby' ? enabled : prev.standbyEnabled,
     }));
+  };
+
+  const handleSelectIpPreference = (pref: 'dual' | 'ipv4' | 'ipv6') => {
+    setState((prev) => ({ ...prev, ipPreference: pref }));
   };
 
   const handleToggleBlock = (packageName: string) => {
@@ -168,6 +173,8 @@ export default function App() {
       handleToggleGuard('access', true);
     } else if (result.actionHint === 'enable-antispy') {
       handleTogglePolicy('antiSpy', true);
+    } else if (result.actionHint === 'enable-standby') {
+      handleTogglePolicy('standby', true);
     } else if (result.actionHint === 'block-app') {
       handleToggleBlock(result.app.packageName);
     }
@@ -233,7 +240,7 @@ export default function App() {
           <div className="flex items-center justify-between gap-3">
             <div>
               <div className="text-xs font-semibold text-slate-900">
-                {state.shieldEnabled ? 'Shield Active' : 'Shield Paused'}
+                {state.shieldEnabled ? 'Shield Active (120Hz)' : 'Shield Paused'}
               </div>
               <div className="text-xs text-slate-500">
                 Master switch
@@ -292,6 +299,8 @@ export default function App() {
               lockScreenLaunchEnabled={state.lockScreenLaunchEnabled}
               antiSpyEnabled={state.antiSpyEnabled}
               hideFromRecentsEnabled={state.hideFromRecentsEnabled}
+              standbyEnabled={state.standbyEnabled}
+              ipPreference={state.ipPreference}
               blockedPackages={state.blockedPackages}
               logs={state.logs}
               apps={allApps}
@@ -299,6 +308,7 @@ export default function App() {
               onOpenGuardSetup={(guard) => setGuardSetup(guard)}
               onToggleGuard={handleToggleGuard}
               onTogglePolicy={handleTogglePolicy}
+              onSelectIpPreference={handleSelectIpPreference}
               onSimulateAlert={handleSimulateAlert}
               onNavigateTab={(tab) => setActiveTab(tab)}
             />

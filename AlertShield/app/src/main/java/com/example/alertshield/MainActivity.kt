@@ -32,6 +32,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.alertshield.data.BlockedEvent
 import com.example.alertshield.data.CustomAppEntry
 import com.example.alertshield.data.RuleRepository
+import com.example.alertshield.service.AlertStandbyService
 import com.example.alertshield.util.AuditedApp
 import com.example.alertshield.util.PermissionAuditor
 import kotlinx.coroutines.Dispatchers
@@ -41,16 +42,22 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         RuleRepository.init(this)
+        applyHighRefreshRate()
         applyLockScreenPolicy(RuleRepository.lockScreenLaunchEnabled.value)
         applyPrivacyHardening(
             antiSpyEnabled = RuleRepository.antiSpyEnabled.value,
             hideFromRecents = RuleRepository.hideFromRecentsEnabled.value
         )
 
+        if (RuleRepository.standbyEnabled.value) {
+            AlertStandbyService.startStandby(this)
+        }
+
         setContent {
             val lockScreenEnabled by RuleRepository.lockScreenLaunchEnabled.collectAsState()
             val antiSpyEnabled by RuleRepository.antiSpyEnabled.collectAsState()
             val hideFromRecents by RuleRepository.hideFromRecentsEnabled.collectAsState()
+            val standbyEnabled by RuleRepository.standbyEnabled.collectAsState()
 
             LaunchedEffect(lockScreenEnabled) {
                 applyLockScreenPolicy(lockScreenEnabled)
@@ -60,8 +67,31 @@ class MainActivity : ComponentActivity() {
                 applyPrivacyHardening(antiSpyEnabled, hideFromRecents)
             }
 
+            LaunchedEffect(standbyEnabled) {
+                if (standbyEnabled) {
+                    AlertStandbyService.startStandby(this@MainActivity)
+                }
+            }
+
             MaterialTheme {
                 AlertShieldApp()
+            }
+        }
+    }
+
+    private fun applyHighRefreshRate() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            val display = display ?: return
+            val modes = display.supportedModes
+            val mode120hz = modes.maxByOrNull { it.refreshRate }
+            if (mode120hz != null) {
+                window.attributes = window.attributes.apply {
+                    preferredDisplayModeId = mode120hz.modeId
+                }
+            }
+        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            window.attributes = window.attributes.apply {
+                preferredRefreshRate = 120f
             }
         }
     }
@@ -127,6 +157,8 @@ fun AlertShieldApp() {
     val lockScreenEnabled by RuleRepository.lockScreenLaunchEnabled.collectAsState()
     val antiSpyEnabled by RuleRepository.antiSpyEnabled.collectAsState()
     val hideFromRecents by RuleRepository.hideFromRecentsEnabled.collectAsState()
+    val standbyEnabled by RuleRepository.standbyEnabled.collectAsState()
+    val ipPreference by RuleRepository.ipPreference.collectAsState()
     val blockedPackages by RuleRepository.blockedPackages.collectAsState()
     val logs by RuleRepository.logs.collectAsState()
     val customApps by RuleRepository.customApps.collectAsState()
@@ -205,6 +237,8 @@ fun AlertShieldApp() {
                     lockScreenEnabled = lockScreenEnabled,
                     antiSpyEnabled = antiSpyEnabled,
                     hideFromRecents = hideFromRecents,
+                    standbyEnabled = standbyEnabled,
+                    ipPreference = ipPreference,
                     blockedCount = blockedPackages.size,
                     logsCount = logs.size,
                     onEnableNotif = { PermissionAuditor.openNotificationListenerSettings(context) },
@@ -214,7 +248,12 @@ fun AlertShieldApp() {
                     onEnableUsageAccess = { PermissionAuditor.openUsageStatsSettings(context) },
                     onToggleLockScreen = { RuleRepository.setLockScreenLaunchEnabled(context, it) },
                     onToggleAntiSpy = { RuleRepository.setAntiSpyEnabled(context, it) },
-                    onToggleHideRecents = { RuleRepository.setHideFromRecentsEnabled(context, it) }
+                    onToggleHideRecents = { RuleRepository.setHideFromRecentsEnabled(context, it) },
+                    onToggleStandby = {
+                        RuleRepository.setStandbyEnabled(context, it)
+                        if (it) AlertStandbyService.startStandby(context)
+                    },
+                    onSelectIpPreference = { RuleRepository.setIpPreference(context, it) }
                 )
                 1 -> AppAuditTab(
                     apps = auditedApps,
@@ -305,6 +344,8 @@ fun ShieldDashboardTab(
     lockScreenEnabled: Boolean,
     antiSpyEnabled: Boolean,
     hideFromRecents: Boolean,
+    standbyEnabled: Boolean,
+    ipPreference: String,
     blockedCount: Int,
     logsCount: Int,
     onEnableNotif: () -> Unit,
@@ -314,7 +355,9 @@ fun ShieldDashboardTab(
     onEnableUsageAccess: () -> Unit,
     onToggleLockScreen: (Boolean) -> Unit,
     onToggleAntiSpy: (Boolean) -> Unit,
-    onToggleHideRecents: (Boolean) -> Unit
+    onToggleHideRecents: (Boolean) -> Unit,
+    onToggleStandby: (Boolean) -> Unit,
+    onSelectIpPreference: (String) -> Unit
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -333,12 +376,67 @@ fun ShieldDashboardTab(
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Text(
-                        text = if (shieldEnabled) "Shield Active" else "Shield Paused",
+                        text = if (shieldEnabled) "Shield Active (120Hz Smooth)" else "Shield Paused",
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold
                     )
                     Spacer(Modifier.height(4.dp))
-                    Text("$blockedCount apps blocked • $logsCount alerts suppressed")
+                    Text("$blockedCount apps blocked • $logsCount alerts suppressed • Standby active")
+                }
+            }
+        }
+
+        item {
+            Text(
+                "Standby & Background Enforcement",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.padding(top = 4.dp)
+            )
+        }
+        item {
+            PolicyToggleCard(
+                title = "Persistent Standby Foreground Service",
+                description = "Keeps AlertStandbyService running with a wake lock and persistent notification so enforcement is never dropped when minimized in the background.",
+                checked = standbyEnabled,
+                onCheckedChange = onToggleStandby
+            )
+        }
+
+        item {
+            Text(
+                "Network IP Version Preference",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.padding(top = 4.dp)
+            )
+        }
+        item {
+            OutlinedCard(modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Text("IP Protocol Routing & Filtering", fontWeight = FontWeight.SemiBold)
+                    Text("Choose IP version preference for network auditing and socket rules.", style = MaterialTheme.typography.bodySmall)
+                    Spacer(Modifier.height(12.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        FilterChip(
+                            selected = ipPreference == "dual",
+                            onClick = { onSelectIpPreference("dual") },
+                            label = { Text("Dual-Stack (IPv4+IPv6)") }
+                        )
+                        FilterChip(
+                            selected = ipPreference == "ipv4",
+                            onClick = { onSelectIpPreference("ipv4") },
+                            label = { Text("IPv4 Only") }
+                        )
+                        FilterChip(
+                            selected = ipPreference == "ipv6",
+                            onClick = { onSelectIpPreference("ipv6") },
+                            label = { Text("IPv6 Only") }
+                        )
+                    }
                 }
             }
         }
@@ -431,14 +529,6 @@ fun ShieldDashboardTab(
                 description = "Excludes AlertShield from the recent apps switcher and suppresses preview thumbnails.",
                 checked = hideFromRecents,
                 onCheckedChange = onToggleHideRecents
-            )
-        }
-        item {
-            Text(
-                text = "Note: On non-rooted Android devices, AlertShield enforces every OS-supported anti-inspection control (FLAG_SECURE, overlay hiding, tapjacking protection, and backup exclusion), though privileged kernel/OS services cannot be blocked by standard apps.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp)
             )
         }
     }

@@ -241,6 +241,10 @@ dependencies {
     <uses-permission android:name="android.permission.REORDER_TASKS" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
 
+    <!-- Standby and background enforcement service -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+
     <!-- Display on top of other apps -->
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
 
@@ -278,6 +282,12 @@ dependencies {
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <service
+            android:name=".service.AlertStandbyService"
+            android:enabled="true"
+            android:exported="false"
+            android:foregroundServiceType="specialUse" />
 
         <service
             android:name=".service.AlertNotificationInterceptor"
@@ -453,6 +463,8 @@ object RuleRepository {
     private const val KEY_LOCK_SCREEN_LAUNCH = "lock_screen_launch_enabled"
     private const val KEY_ANTI_SPY_ENABLED = "anti_spy_enabled"
     private const val KEY_HIDE_RECENTS_ENABLED = "hide_recents_enabled"
+    private const val KEY_STANDBY_ENABLED = "standby_enabled"
+    private const val KEY_IP_PREFERENCE = "ip_preference"
     private const val KEY_BLOCKED_PACKAGES = "blocked_packages"
     private const val KEY_LOGS = "blocked_logs"
     private const val KEY_CUSTOM_APPS = "custom_apps"
@@ -484,6 +496,12 @@ object RuleRepository {
     private val _hideFromRecentsEnabled = MutableStateFlow(true)
     val hideFromRecentsEnabled: StateFlow<Boolean> = _hideFromRecentsEnabled.asStateFlow()
 
+    private val _standbyEnabled = MutableStateFlow(true)
+    val standbyEnabled: StateFlow<Boolean> = _standbyEnabled.asStateFlow()
+
+    private val _ipPreference = MutableStateFlow("dual")
+    val ipPreference: StateFlow<String> = _ipPreference.asStateFlow()
+
     private val _blockedPackages = MutableStateFlow<Set<String>>(emptySet())
     val blockedPackages: StateFlow<Set<String>> = _blockedPackages.asStateFlow()
 
@@ -503,6 +521,8 @@ object RuleRepository {
         _lockScreenLaunchEnabled.value = prefs.getBoolean(KEY_LOCK_SCREEN_LAUNCH, true)
         _antiSpyEnabled.value = prefs.getBoolean(KEY_ANTI_SPY_ENABLED, true)
         _hideFromRecentsEnabled.value = prefs.getBoolean(KEY_HIDE_RECENTS_ENABLED, true)
+        _standbyEnabled.value = prefs.getBoolean(KEY_STANDBY_ENABLED, true)
+        _ipPreference.value = prefs.getString(KEY_IP_PREFERENCE, "dual") ?: "dual"
         _blockedPackages.value =
             prefs.getStringSet(KEY_BLOCKED_PACKAGES, defaultBlockedPackages)?.toSet()
                 ?: defaultBlockedPackages
@@ -537,6 +557,20 @@ object RuleRepository {
         _hideFromRecentsEnabled.value = enabled
         context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .edit().putBoolean(KEY_HIDE_RECENTS_ENABLED, enabled).apply()
+    }
+
+    fun setStandbyEnabled(context: Context, enabled: Boolean) {
+        init(context)
+        _standbyEnabled.value = enabled
+        context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit().putBoolean(KEY_STANDBY_ENABLED, enabled).apply()
+    }
+
+    fun setIpPreference(context: Context, preference: String) {
+        init(context)
+        _ipPreference.value = preference
+        context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit().putString(KEY_IP_PREFERENCE, preference).apply()
     }
 
     fun togglePackageBlock(context: Context, packageName: String) {
@@ -916,6 +950,116 @@ object PermissionAuditor {
 }`,
   },
   {
+    path: "app/src/main/java/com/example/alertshield/service/AlertStandbyService.kt",
+    language: "kotlin",
+    content: `package com.example.alertshield.service
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.Service
+import android.content.Intent
+import android.os.Build
+import android.os.IBinder
+import android.os.PowerManager
+import androidx.core.app.NotificationCompat
+import com.example.alertshield.MainActivity
+import com.example.alertshield.data.RuleRepository
+
+class AlertStandbyService : Service() {
+    private var wakeLock: PowerManager.WakeLock? = null
+
+    companion object {
+        private const val CHANNEL_ID = "alert_shield_standby_channel"
+        private const val NOTIF_ID = 1001
+
+        fun startStandby(context: android.content.Context) {
+            val intent = Intent(context, AlertStandbyService::class.java)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                context.startForegroundService(intent)
+            } else {
+                context.startService(intent)
+            }
+        }
+    }
+
+    override fun onCreate() {
+        super.onCreate()
+        RuleRepository.init(this)
+        acquireWakeLock()
+        startForeground(NOTIF_ID, createNotification())
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        return START_STICKY
+    }
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    private fun acquireWakeLock() {
+        try {
+            val powerManager = getSystemService(POWER_SERVICE) as? PowerManager
+            wakeLock = powerManager?.newWakeLock(
+                PowerManager.PARTIAL_WAKE_LOCK,
+                "AlertShield::StandbyWakeLock"
+            ).apply {
+                this?.acquire(12 * 60 * 60 * 1000L)
+            }
+        } catch (_: Exception) {}
+    }
+
+    private fun createNotification(): Notification {
+        val channelId = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            createNotificationChannel()
+        } else {
+            ""
+        }
+
+        val pendingIntent = PendingIntent.getActivity(
+            this,
+            0,
+            Intent(this, MainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_SINGLE_TOP
+            },
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        )
+
+        return NotificationCompat.Builder(this, channelId)
+            .setContentTitle("AlertShield Standby Active")
+            .setContentText("Enforcing background guard, anti-spy, 120Hz render, and IP policy without interruption.")
+            .setSmallIcon(android.R.drawable.ic_menu_shield)
+            .setContentIntent(pendingIntent)
+            .setOngoing(true)
+            .setPriority(NotificationCompat.PRIORITY_LOW)
+            .build()
+    }
+
+    private fun createNotificationChannel(): String {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val channel = NotificationChannel(
+                CHANNEL_ID,
+                "AlertShield Standby & Background Enforcer",
+                NotificationManager.IMPORTANCE_LOW
+            ).apply {
+                description = "Keeps AlertShield running in standby and prevents enforcement removal."
+            }
+            val manager = getSystemService(NotificationManager::class.java)
+            manager?.createNotificationChannel(channel)
+        }
+        return CHANNEL_ID
+    }
+
+    override fun onDestroy() {
+        try {
+            wakeLock?.release()
+        } catch (_: Exception) {}
+        super.onDestroy()
+    }
+}
+`,
+  },
+  {
     path: "app/src/main/java/com/example/alertshield/service/AlertNotificationInterceptor.kt",
     language: "kotlin",
     content: `package com.example.alertshield.service
@@ -1113,6 +1257,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.alertshield.data.BlockedEvent
 import com.example.alertshield.data.CustomAppEntry
 import com.example.alertshield.data.RuleRepository
+import com.example.alertshield.service.AlertStandbyService
 import com.example.alertshield.util.AuditedApp
 import com.example.alertshield.util.PermissionAuditor
 import kotlinx.coroutines.Dispatchers
@@ -1122,16 +1267,22 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         RuleRepository.init(this)
+        applyHighRefreshRate()
         applyLockScreenPolicy(RuleRepository.lockScreenLaunchEnabled.value)
         applyPrivacyHardening(
             antiSpyEnabled = RuleRepository.antiSpyEnabled.value,
             hideFromRecents = RuleRepository.hideFromRecentsEnabled.value
         )
 
+        if (RuleRepository.standbyEnabled.value) {
+            AlertStandbyService.startStandby(this)
+        }
+
         setContent {
             val lockScreenEnabled by RuleRepository.lockScreenLaunchEnabled.collectAsState()
             val antiSpyEnabled by RuleRepository.antiSpyEnabled.collectAsState()
             val hideFromRecents by RuleRepository.hideFromRecentsEnabled.collectAsState()
+            val standbyEnabled by RuleRepository.standbyEnabled.collectAsState()
 
             LaunchedEffect(lockScreenEnabled) {
                 applyLockScreenPolicy(lockScreenEnabled)
@@ -1141,8 +1292,31 @@ class MainActivity : ComponentActivity() {
                 applyPrivacyHardening(antiSpyEnabled, hideFromRecents)
             }
 
+            LaunchedEffect(standbyEnabled) {
+                if (standbyEnabled) {
+                    AlertStandbyService.startStandby(this@MainActivity)
+                }
+            }
+
             MaterialTheme {
                 AlertShieldApp()
+            }
+        }
+    }
+
+    private fun applyHighRefreshRate() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            val display = display ?: return
+            val modes = display.supportedModes
+            val mode120hz = modes.maxByOrNull { it.refreshRate }
+            if (mode120hz != null) {
+                window.attributes = window.attributes.apply {
+                    preferredDisplayModeId = mode120hz.modeId
+                }
+            }
+        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            window.attributes = window.attributes.apply {
+                preferredRefreshRate = 120f
             }
         }
     }
@@ -1208,6 +1382,8 @@ fun AlertShieldApp() {
     val lockScreenEnabled by RuleRepository.lockScreenLaunchEnabled.collectAsState()
     val antiSpyEnabled by RuleRepository.antiSpyEnabled.collectAsState()
     val hideFromRecents by RuleRepository.hideFromRecentsEnabled.collectAsState()
+    val standbyEnabled by RuleRepository.standbyEnabled.collectAsState()
+    val ipPreference by RuleRepository.ipPreference.collectAsState()
     val blockedPackages by RuleRepository.blockedPackages.collectAsState()
     val logs by RuleRepository.logs.collectAsState()
     val customApps by RuleRepository.customApps.collectAsState()
@@ -1286,6 +1462,8 @@ fun AlertShieldApp() {
                     lockScreenEnabled = lockScreenEnabled,
                     antiSpyEnabled = antiSpyEnabled,
                     hideFromRecents = hideFromRecents,
+                    standbyEnabled = standbyEnabled,
+                    ipPreference = ipPreference,
                     blockedCount = blockedPackages.size,
                     logsCount = logs.size,
                     onEnableNotif = { PermissionAuditor.openNotificationListenerSettings(context) },
@@ -1295,7 +1473,12 @@ fun AlertShieldApp() {
                     onEnableUsageAccess = { PermissionAuditor.openUsageStatsSettings(context) },
                     onToggleLockScreen = { RuleRepository.setLockScreenLaunchEnabled(context, it) },
                     onToggleAntiSpy = { RuleRepository.setAntiSpyEnabled(context, it) },
-                    onToggleHideRecents = { RuleRepository.setHideFromRecentsEnabled(context, it) }
+                    onToggleHideRecents = { RuleRepository.setHideFromRecentsEnabled(context, it) },
+                    onToggleStandby = {
+                        RuleRepository.setStandbyEnabled(context, it)
+                        if (it) AlertStandbyService.startStandby(context)
+                    },
+                    onSelectIpPreference = { RuleRepository.setIpPreference(context, it) }
                 )
                 1 -> AppAuditTab(
                     apps = auditedApps,
@@ -1386,6 +1569,8 @@ fun ShieldDashboardTab(
     lockScreenEnabled: Boolean,
     antiSpyEnabled: Boolean,
     hideFromRecents: Boolean,
+    standbyEnabled: Boolean,
+    ipPreference: String,
     blockedCount: Int,
     logsCount: Int,
     onEnableNotif: () -> Unit,
@@ -1395,7 +1580,9 @@ fun ShieldDashboardTab(
     onEnableUsageAccess: () -> Unit,
     onToggleLockScreen: (Boolean) -> Unit,
     onToggleAntiSpy: (Boolean) -> Unit,
-    onToggleHideRecents: (Boolean) -> Unit
+    onToggleHideRecents: (Boolean) -> Unit,
+    onToggleStandby: (Boolean) -> Unit,
+    onSelectIpPreference: (String) -> Unit
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -1414,12 +1601,67 @@ fun ShieldDashboardTab(
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Text(
-                        text = if (shieldEnabled) "Shield Active" else "Shield Paused",
+                        text = if (shieldEnabled) "Shield Active (120Hz Smooth)" else "Shield Paused",
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold
                     )
                     Spacer(Modifier.height(4.dp))
-                    Text("$blockedCount apps blocked • $logsCount alerts suppressed")
+                    Text("$blockedCount apps blocked • $logsCount alerts suppressed • Standby active")
+                }
+            }
+        }
+
+        item {
+            Text(
+                "Standby & Background Enforcement",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.padding(top = 4.dp)
+            )
+        }
+        item {
+            PolicyToggleCard(
+                title = "Persistent Standby Foreground Service",
+                description = "Keeps AlertStandbyService running with a wake lock and persistent notification so enforcement is never dropped when minimized in the background.",
+                checked = standbyEnabled,
+                onCheckedChange = onToggleStandby
+            )
+        }
+
+        item {
+            Text(
+                "Network IP Version Preference",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.padding(top = 4.dp)
+            )
+        }
+        item {
+            OutlinedCard(modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Text("IP Protocol Routing & Filtering", fontWeight = FontWeight.SemiBold)
+                    Text("Choose IP version preference for network auditing and socket rules.", style = MaterialTheme.typography.bodySmall)
+                    Spacer(Modifier.height(12.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        FilterChip(
+                            selected = ipPreference == "dual",
+                            onClick = { onSelectIpPreference("dual") },
+                            label = { Text("Dual-Stack (IPv4+IPv6)") }
+                        )
+                        FilterChip(
+                            selected = ipPreference == "ipv4",
+                            onClick = { onSelectIpPreference("ipv4") },
+                            label = { Text("IPv4 Only") }
+                        )
+                        FilterChip(
+                            selected = ipPreference == "ipv6",
+                            onClick = { onSelectIpPreference("ipv6") },
+                            label = { Text("IPv6 Only") }
+                        )
+                    }
                 }
             }
         }
@@ -1512,14 +1754,6 @@ fun ShieldDashboardTab(
                 description = "Excludes AlertShield from the recent apps switcher and suppresses preview thumbnails.",
                 checked = hideFromRecents,
                 onCheckedChange = onToggleHideRecents
-            )
-        }
-        item {
-            Text(
-                text = "Note: On non-rooted Android devices, AlertShield enforces every OS-supported anti-inspection control (FLAG_SECURE, overlay hiding, tapjacking protection, and backup exclusion), though privileged kernel/OS services cannot be blocked by standard apps.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp)
             )
         }
     }

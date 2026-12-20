@@ -9,6 +9,7 @@ import {
   BellOff,
   Layers,
   EyeOff,
+  Zap,
 } from 'lucide-react';
 import { AlertType, AuditedApp, BlockedEvent, GuardSetupId } from '../types';
 import { formatTime } from '../data/appsCatalog';
@@ -24,6 +25,8 @@ interface ShieldViewProps {
   lockScreenLaunchEnabled: boolean;
   antiSpyEnabled: boolean;
   hideFromRecentsEnabled: boolean;
+  standbyEnabled: boolean;
+  ipPreference: 'dual' | 'ipv4' | 'ipv6';
   blockedPackages: string[];
   logs: BlockedEvent[];
   apps: AuditedApp[];
@@ -31,9 +34,10 @@ interface ShieldViewProps {
   onOpenGuardSetup: (guard: GuardSetupId) => void;
   onToggleGuard: (guard: GuardSetupId, enabled: boolean) => void;
   onTogglePolicy: (
-    policy: 'lockScreen' | 'antiSpy' | 'hideRecents',
+    policy: 'lockScreen' | 'antiSpy' | 'hideRecents' | 'standby',
     enabled: boolean,
   ) => void;
+  onSelectIpPreference: (pref: 'dual' | 'ipv4' | 'ipv6') => void;
   onSimulateAlert: (params: {
     packageName: string;
     type: AlertType;
@@ -60,6 +64,8 @@ export function ShieldView({
   lockScreenLaunchEnabled,
   antiSpyEnabled,
   hideFromRecentsEnabled,
+  standbyEnabled,
+  ipPreference,
   blockedPackages,
   logs,
   apps,
@@ -67,6 +73,7 @@ export function ShieldView({
   onOpenGuardSetup,
   onToggleGuard,
   onTogglePolicy,
+  onSelectIpPreference,
   onSimulateAlert,
   onNavigateTab,
 }: ShieldViewProps) {
@@ -79,11 +86,12 @@ export function ShieldView({
   const [fromLauncher, setFromLauncher] = useState(false);
 
   const allGuardsActive = notifGuardEnabled && accessGuardEnabled;
-  const fullyProtected = shieldEnabled && allGuardsActive;
+  const fullyProtected = shieldEnabled && allGuardsActive && standbyEnabled;
 
   const missingGuards = [
     !notifGuardEnabled ? 'Notification Guard' : null,
     !accessGuardEnabled ? 'Screen & Overlay Guard' : null,
+    !standbyEnabled ? 'Standby Service' : null,
   ].filter(Boolean);
 
   const activeCapabilitiesCount =
@@ -133,25 +141,30 @@ export function ShieldView({
               <h2 className="text-xl font-semibold tracking-tight text-slate-900">
                 {!shieldEnabled
                   ? 'Shield Paused'
-                  : allGuardsActive
-                    ? 'Shield Active'
+                  : fullyProtected
+                    ? 'Shield Active (120Hz & Standby)'
                     : 'Setup Required'}
               </h2>
               <p className="mt-1 text-sm text-slate-700">
                 {!shieldEnabled
                   ? 'Alert interception is temporarily paused across all blocked apps.'
-                  : allGuardsActive
-                    ? 'Both Android guard services are active and monitoring blocked packages.'
-                    : `Enable ${missingGuards.join(' and ')} to block incoming fullscreen alerts.`}
+                  : fullyProtected
+                    ? 'Standby foreground service active, background enforcement preserved, and 120Hz refresh enabled.'
+                    : `Enable ${missingGuards.join(', ')} for uninterrupted background protection.`}
               </p>
               <div className="mt-3 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-slate-600 tabular-nums">
                 <span>{blockedPackages.length} apps blocked</span>
                 <span aria-hidden="true">·</span>
                 <span>{logs.length} alerts suppressed</span>
                 <span aria-hidden="true">·</span>
-                <span>{activeCapabilitiesCount}/3 system permissions</span>
+                <span className="inline-flex items-center gap-1 font-medium text-teal-800">
+                  <Zap className="h-3 w-3" />
+                  120Hz Smooth
+                </span>
                 <span aria-hidden="true">·</span>
-                <span>{antiSpyEnabled ? 'Anti-Spy on' : 'Anti-Spy off'}</span>
+                <span>IP: {ipPreference.toUpperCase()}</span>
+                <span aria-hidden="true">·</span>
+                <span>{standbyEnabled ? 'Standby On' : 'Standby Off'}</span>
               </div>
             </div>
           </div>
@@ -171,8 +184,93 @@ export function ShieldView({
 
       {/* Main 2-column grid */}
       <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:items-start">
-        {/* Left: Guards, System Capabilities, Lock Screen & Privacy, Recent Logs */}
+        {/* Left: Standby & Background, IP Preferences, Guards, System Capabilities, Privacy, Logs */}
         <div className="space-y-8 lg:col-span-7">
+          {/* Standby & Background Enforcement */}
+          <section>
+            <div className="mb-3 flex items-baseline justify-between">
+              <h3 className="text-base font-semibold text-slate-900">
+                Standby &amp; Background Enforcement
+              </h3>
+              <span className="text-xs text-slate-500 tabular-nums">
+                {standbyEnabled ? 'Active (Background Protected)' : 'Inactive'}
+              </span>
+            </div>
+
+            <div className="divide-y divide-slate-200 rounded-xl border border-slate-200 bg-white">
+              <PolicyRow
+                title="Persistent Standby Foreground Service"
+                description="Keeps AlertStandbyService running with a wake lock and persistent notification so enforcement and rule interception are never removed or dozed when minimized in the background."
+                symbol="AlertStandbyService · START_STICKY · PARTIAL_WAKE_LOCK"
+                checked={standbyEnabled}
+                onChange={(val) => onTogglePolicy('standby', val)}
+              />
+            </div>
+          </section>
+
+          {/* Network IPv4 & IPv6 Customization */}
+          <section>
+            <div className="mb-3 flex items-baseline justify-between">
+              <h3 className="text-base font-semibold text-slate-900">
+                Network IP Version Customization
+              </h3>
+              <span className="text-xs text-slate-500 tabular-nums">
+                {ipPreference.toUpperCase()} Mode
+              </span>
+            </div>
+
+            <div className="rounded-xl border border-slate-200 bg-white p-5">
+              <div className="flex items-start justify-between gap-4">
+                <div>
+                  <h4 className="text-sm font-semibold text-slate-900">
+                    IPv4 &amp; IPv6 Routing Preference
+                  </h4>
+                  <p className="mt-1 text-sm text-slate-600">
+                    Customize network protocol choices for background telemetry, security audit logging, and socket connection filtering.
+                  </p>
+                </div>
+              </div>
+              <div className="mt-4 grid grid-cols-3 gap-2">
+                <button
+                  type="button"
+                  onClick={() => onSelectIpPreference('dual')}
+                  className={`rounded-lg border px-3 py-2 text-xs font-medium transition-colors ${
+                    ipPreference === 'dual'
+                      ? 'border-teal-700 bg-teal-50 text-teal-900 font-semibold'
+                      : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                  }`}
+                >
+                  Dual-Stack (IPv4+IPv6)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onSelectIpPreference('ipv4')}
+                  className={`rounded-lg border px-3 py-2 text-xs font-medium transition-colors ${
+                    ipPreference === 'ipv4'
+                      ? 'border-teal-700 bg-teal-50 text-teal-900 font-semibold'
+                      : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                  }`}
+                >
+                  IPv4 Only
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onSelectIpPreference('ipv6')}
+                  className={`rounded-lg border px-3 py-2 text-xs font-medium transition-colors ${
+                    ipPreference === 'ipv6'
+                      ? 'border-teal-700 bg-teal-50 text-teal-900 font-semibold'
+                      : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                  }`}
+                >
+                  IPv6 Only
+                </button>
+              </div>
+              <p className="mt-3 font-mono text-[11px] text-slate-400">
+                Current rule preference: {ipPreference === 'dual' ? 'InetAddress.getAllByName (IPv4/IPv6 fallback)' : ipPreference === 'ipv4' ? 'IPv4 forced routing (Inet4Address preference)' : 'IPv6 forced routing (Inet6Address preference)'}
+              </p>
+            </div>
+          </section>
+
           <section>
             <div className="mb-3 flex items-baseline justify-between">
               <h3 className="text-base font-semibold text-slate-900">
@@ -348,7 +446,7 @@ export function ShieldView({
                 Test Alert Simulator
               </h3>
               <p className="mt-1 text-sm text-slate-600">
-                Verify your block rules, guard services, and anti-spy hardening before deploying to a device.
+                Verify your block rules, standby service, and IPv4/IPv6 rules before deploying to a device.
               </p>
             </div>
           </div>

@@ -49,6 +49,7 @@ export interface SimulationResult {
     | 'enable-notif'
     | 'enable-access'
     | 'enable-antispy'
+    | 'enable-standby'
     | 'block-app'
     | 'protected'
     | 'launcher';
@@ -71,6 +72,8 @@ export interface PersistedShieldState {
   lockScreenLaunchEnabled: boolean;
   antiSpyEnabled: boolean;
   hideFromRecentsEnabled: boolean;
+  standbyEnabled: boolean;
+  ipPreference: 'dual' | 'ipv4' | 'ipv6';
   blockedPackages: string[];
   logs: BlockedEvent[];
   customApps: AuditedApp[];
