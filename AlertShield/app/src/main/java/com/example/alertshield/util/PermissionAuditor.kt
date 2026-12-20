@@ -328,4 +328,40 @@ object PermissionAuditor {
         }
         context.startActivity(intent)
     }
+
+    fun isIgnoringBatteryOptimizations(context: Context): Boolean {
+        val pm = context.getSystemService(Context.POWER_SERVICE) as? android.os.PowerManager
+            ?: return false
+        return pm.isIgnoringBatteryOptimizations(context.packageName)
+    }
+
+    fun openBatteryOptimizationSettings(context: Context) {
+        try {
+            val intent = Intent(
+                Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                Uri.fromParts("package", context.packageName, null)
+            ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            context.startActivity(intent)
+        } catch (_: Exception) {
+            try {
+                context.startActivity(
+                    Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                )
+            } catch (_: Exception) {
+            }
+        }
+    }
+
+    fun buildElevatedAdbCommands(selfPackage: String, blockedPackages: Collection<String>): String {
+        val lines = mutableListOf(
+            "adb shell dumpsys deviceidle whitelist +$selfPackage"
+        )
+        blockedPackages.filter { !it.startsWith("kernel:") }.sorted().forEach { pkg ->
+            lines.add("adb shell appops set $pkg SYSTEM_ALERT_WINDOW ignore")
+            lines.add("adb shell appops set $pkg USE_FULL_SCREEN_INTENT deny")
+            lines.add("adb shell cmd appops set $pkg POST_NOTIFICATION ignore")
+        }
+        return lines.joinToString("\n")
+    }
 }

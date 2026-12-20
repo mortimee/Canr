@@ -84,12 +84,10 @@ export function AndroidProjectView() {
               Complete Android Studio Project
             </h3>
             <p className="mt-1 text-sm text-slate-700 max-w-2xl">
-              Download the rebuilt v1.3 native Kotlin &amp; Compose project with all system apps, Samsung apps (including KG Agent), live Android UIDs, kernel/core UIDs, standby enforcement, 120Hz refresh rate, IPv4/IPv6 controls,{' '}
-              <span className="font-mono text-xs text-slate-900">SYSTEM_ALERT_WINDOW</span>,{' '}
-              <span className="font-mono text-xs text-slate-900">WRITE_SETTINGS</span>, lock-screen launch, and Anti-Spy hardening.
+              Download the rebuilt v1.4 native Kotlin &amp; Compose project with High-OS popup &amp; overlay enforcement (≥3% detection, BACK→HOME escalation, ongoing alert snooze, boot auto-start, Doze exemption, ADB appops commands), all system &amp; Samsung apps (including KG Agent), live UIDs, kernel/core UIDs, 120Hz, IPv4/IPv6, and Anti-Spy hardening.
             </p>
             <p className="mt-2 text-xs text-slate-600 tabular-nums">
-              {ANDROID_PROJECT_FILES.length} files · v1.3 · Min SDK 26 · Target SDK 35 · Gradle 8.9
+              {ANDROID_PROJECT_FILES.length} files · v1.4 · Min SDK 26 · Target SDK 35 · Gradle 8.9
             </p>
           </div>
 

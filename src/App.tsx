@@ -71,7 +71,17 @@ export default function App() {
   };
 
   const handleTogglePolicy = (
-    policy: 'lockScreen' | 'antiSpy' | 'hideRecents' | 'standby',
+    policy:
+      | 'lockScreen'
+      | 'antiSpy'
+      | 'hideRecents'
+      | 'standby'
+      | 'highOs'
+      | 'blockSmallPopups'
+      | 'escalateHome'
+      | 'suppressAllHeadsUp'
+      | 'bootAutoStart'
+      | 'batteryUnrestricted',
     enabled: boolean,
   ) => {
     setState((prev) => ({
@@ -82,6 +92,22 @@ export default function App() {
       hideFromRecentsEnabled:
         policy === 'hideRecents' ? enabled : prev.hideFromRecentsEnabled,
       standbyEnabled: policy === 'standby' ? enabled : prev.standbyEnabled,
+      highOsEnforcementEnabled:
+        policy === 'highOs' ? enabled : prev.highOsEnforcementEnabled,
+      blockSmallPopupsEnabled:
+        policy === 'blockSmallPopups' ? enabled : prev.blockSmallPopupsEnabled,
+      escalateHomeEnabled:
+        policy === 'escalateHome' ? enabled : prev.escalateHomeEnabled,
+      suppressAllHeadsUpEnabled:
+        policy === 'suppressAllHeadsUp'
+          ? enabled
+          : prev.suppressAllHeadsUpEnabled,
+      bootAutoStartEnabled:
+        policy === 'bootAutoStart' ? enabled : prev.bootAutoStartEnabled,
+      batteryUnrestrictedEnabled:
+        policy === 'batteryUnrestricted'
+          ? enabled
+          : prev.batteryUnrestrictedEnabled,
     }));
   };
 
@@ -176,6 +202,9 @@ export default function App() {
       handleTogglePolicy('antiSpy', true);
     } else if (result.actionHint === 'enable-standby') {
       handleTogglePolicy('standby', true);
+    } else if (result.actionHint === 'enable-highos') {
+      handleTogglePolicy('highOs', true);
+      handleTogglePolicy('blockSmallPopups', true);
     } else if (result.actionHint === 'block-app') {
       handleToggleBlock(result.app.packageName);
     }
@@ -303,6 +332,12 @@ export default function App() {
               antiSpyEnabled={state.antiSpyEnabled}
               hideFromRecentsEnabled={state.hideFromRecentsEnabled}
               standbyEnabled={state.standbyEnabled}
+              highOsEnforcementEnabled={state.highOsEnforcementEnabled}
+              blockSmallPopupsEnabled={state.blockSmallPopupsEnabled}
+              escalateHomeEnabled={state.escalateHomeEnabled}
+              suppressAllHeadsUpEnabled={state.suppressAllHeadsUpEnabled}
+              bootAutoStartEnabled={state.bootAutoStartEnabled}
+              batteryUnrestrictedEnabled={state.batteryUnrestrictedEnabled}
               ipPreference={state.ipPreference}
               blockedPackages={state.blockedPackages}
               logs={state.logs}

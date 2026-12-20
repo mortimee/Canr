@@ -30,9 +30,13 @@ export function SimulationOverlay({
           ? 'Enable Screen Guard'
           : result.actionHint === 'enable-antispy'
             ? 'Enable Anti-Spy Shield'
-            : result.actionHint === 'block-app'
-              ? `Block ${result.app.appName}`
-              : '';
+            : result.actionHint === 'enable-standby'
+              ? 'Enable Standby Service'
+              : result.actionHint === 'enable-highos'
+                ? 'Enable High-OS Enforcement'
+                : result.actionHint === 'block-app'
+                  ? `Block ${result.app.appName}`
+                  : '';
 
   return (
     <div

@@ -129,6 +129,36 @@ class AlertStandbyService : Service() {
         return CHANNEL_ID
     }
 
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        super.onTaskRemoved(rootIntent)
+        if (!RuleRepository.standbyEnabled.value) return
+        try {
+            val restartIntent = Intent(applicationContext, AlertStandbyService::class.java)
+            val pendingIntent = PendingIntent.getService(
+                applicationContext,
+                NOTIF_ID + 1,
+                restartIntent,
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_ONE_SHOT
+            )
+            val alarmManager = getSystemService(ALARM_SERVICE) as? android.app.AlarmManager
+            val triggerAt = android.os.SystemClock.elapsedRealtime() + 1500L
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                alarmManager?.setAndAllowWhileIdle(
+                    android.app.AlarmManager.ELAPSED_REALTIME_WAKEUP,
+                    triggerAt,
+                    pendingIntent
+                )
+            } else {
+                alarmManager?.set(
+                    android.app.AlarmManager.ELAPSED_REALTIME_WAKEUP,
+                    triggerAt,
+                    pendingIntent
+                )
+            }
+        } catch (_: Exception) {
+        }
+    }
+
     override fun onDestroy() {
         try {
             if (wakeLock?.isHeld == true) {

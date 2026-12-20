@@ -158,6 +158,7 @@ fun AlertShieldApp() {
     var overlayEnabled by remember { mutableStateOf(PermissionAuditor.canDrawOverlays(context)) }
     var writeSettingsEnabled by remember { mutableStateOf(PermissionAuditor.canWriteSystemSettings(context)) }
     var usageAccessEnabled by remember { mutableStateOf(PermissionAuditor.hasUsageStatsPermission(context)) }
+    var batteryUnrestricted by remember { mutableStateOf(PermissionAuditor.isIgnoringBatteryOptimizations(context)) }
     var auditedApps by remember { mutableStateOf<List<AuditedApp>>(emptyList()) }
     var isLoadingApps by remember { mutableStateOf(true) }
     var showAddDialog by remember { mutableStateOf(false) }
@@ -168,6 +169,11 @@ fun AlertShieldApp() {
     val hideFromRecents by RuleRepository.hideFromRecentsEnabled.collectAsState()
     val standbyEnabled by RuleRepository.standbyEnabled.collectAsState()
     val ipPreference by RuleRepository.ipPreference.collectAsState()
+    val highOsEnabled by RuleRepository.highOsEnforcementEnabled.collectAsState()
+    val blockSmallPopups by RuleRepository.blockSmallPopupsEnabled.collectAsState()
+    val escalateHome by RuleRepository.escalateHomeEnabled.collectAsState()
+    val suppressAllHeadsUp by RuleRepository.suppressAllHeadsUpEnabled.collectAsState()
+    val bootAutoStart by RuleRepository.bootAutoStartEnabled.collectAsState()
     val blockedPackages by RuleRepository.blockedPackages.collectAsState()
     val logs by RuleRepository.logs.collectAsState()
     val customApps by RuleRepository.customApps.collectAsState()
@@ -180,6 +186,7 @@ fun AlertShieldApp() {
                 overlayEnabled = PermissionAuditor.canDrawOverlays(context)
                 writeSettingsEnabled = PermissionAuditor.canWriteSystemSettings(context)
                 usageAccessEnabled = PermissionAuditor.hasUsageStatsPermission(context)
+                batteryUnrestricted = PermissionAuditor.isIgnoringBatteryOptimizations(context)
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -243,18 +250,25 @@ fun AlertShieldApp() {
                     overlayEnabled = overlayEnabled,
                     writeSettingsEnabled = writeSettingsEnabled,
                     usageAccessEnabled = usageAccessEnabled,
+                    batteryUnrestricted = batteryUnrestricted,
                     lockScreenEnabled = lockScreenEnabled,
                     antiSpyEnabled = antiSpyEnabled,
                     hideFromRecents = hideFromRecents,
                     standbyEnabled = standbyEnabled,
                     ipPreference = ipPreference,
-                    blockedCount = blockedPackages.size,
+                    highOsEnabled = highOsEnabled,
+                    blockSmallPopups = blockSmallPopups,
+                    escalateHome = escalateHome,
+                    suppressAllHeadsUp = suppressAllHeadsUp,
+                    bootAutoStart = bootAutoStart,
+                    blockedPackages = blockedPackages,
                     logsCount = logs.size,
                     onEnableNotif = { PermissionAuditor.openNotificationListenerSettings(context) },
                     onEnableAccess = { PermissionAuditor.openAccessibilitySettings(context) },
                     onEnableOverlay = { PermissionAuditor.openOverlayPermissionSettings(context) },
                     onEnableWriteSettings = { PermissionAuditor.openWriteSettingsPermission(context) },
                     onEnableUsageAccess = { PermissionAuditor.openUsageStatsSettings(context) },
+                    onEnableBatteryUnrestricted = { PermissionAuditor.openBatteryOptimizationSettings(context) },
                     onToggleLockScreen = { RuleRepository.setLockScreenLaunchEnabled(context, it) },
                     onToggleAntiSpy = { RuleRepository.setAntiSpyEnabled(context, it) },
                     onToggleHideRecents = { RuleRepository.setHideFromRecentsEnabled(context, it) },
@@ -266,7 +280,12 @@ fun AlertShieldApp() {
                             AlertStandbyService.stopStandby(context)
                         }
                     },
-                    onSelectIpPreference = { RuleRepository.setIpPreference(context, it) }
+                    onSelectIpPreference = { RuleRepository.setIpPreference(context, it) },
+                    onToggleHighOs = { RuleRepository.setHighOsEnforcementEnabled(context, it) },
+                    onToggleBlockSmallPopups = { RuleRepository.setBlockSmallPopupsEnabled(context, it) },
+                    onToggleEscalateHome = { RuleRepository.setEscalateHomeEnabled(context, it) },
+                    onToggleSuppressAllHeadsUp = { RuleRepository.setSuppressAllHeadsUpEnabled(context, it) },
+                    onToggleBootAutoStart = { RuleRepository.setBootAutoStartEnabled(context, it) }
                 )
                 1 -> AppAuditTab(
                     apps = auditedApps,
@@ -354,24 +373,40 @@ fun ShieldDashboardTab(
     overlayEnabled: Boolean,
     writeSettingsEnabled: Boolean,
     usageAccessEnabled: Boolean,
+    batteryUnrestricted: Boolean,
     lockScreenEnabled: Boolean,
     antiSpyEnabled: Boolean,
     hideFromRecents: Boolean,
     standbyEnabled: Boolean,
     ipPreference: String,
-    blockedCount: Int,
+    highOsEnabled: Boolean,
+    blockSmallPopups: Boolean,
+    escalateHome: Boolean,
+    suppressAllHeadsUp: Boolean,
+    bootAutoStart: Boolean,
+    blockedPackages: Set<String>,
     logsCount: Int,
     onEnableNotif: () -> Unit,
     onEnableAccess: () -> Unit,
     onEnableOverlay: () -> Unit,
     onEnableWriteSettings: () -> Unit,
     onEnableUsageAccess: () -> Unit,
+    onEnableBatteryUnrestricted: () -> Unit,
     onToggleLockScreen: (Boolean) -> Unit,
     onToggleAntiSpy: (Boolean) -> Unit,
     onToggleHideRecents: (Boolean) -> Unit,
     onToggleStandby: (Boolean) -> Unit,
-    onSelectIpPreference: (String) -> Unit
+    onSelectIpPreference: (String) -> Unit,
+    onToggleHighOs: (Boolean) -> Unit,
+    onToggleBlockSmallPopups: (Boolean) -> Unit,
+    onToggleEscalateHome: (Boolean) -> Unit,
+    onToggleSuppressAllHeadsUp: (Boolean) -> Unit,
+    onToggleBootAutoStart: (Boolean) -> Unit
 ) {
+    val context = LocalContext.current
+    val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
+    var copiedAdb by remember { mutableStateOf(false) }
+
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(16.dp),
@@ -389,12 +424,96 @@ fun ShieldDashboardTab(
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Text(
-                        text = if (shieldEnabled) "Shield Active (120Hz Smooth)" else "Shield Paused",
+                        text = if (shieldEnabled && highOsEnabled) "High-OS Shield Active (120Hz)" else if (shieldEnabled) "Shield Active (120Hz Smooth)" else "Shield Paused",
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold
                     )
                     Spacer(Modifier.height(4.dp))
-                    Text("$blockedCount apps blocked • $logsCount alerts suppressed • Standby active")
+                    Text("${blockedPackages.size} apps blocked • $logsCount alerts suppressed • ${if (standbyEnabled) "Standby on" else "Standby off"}")
+                }
+            }
+        }
+
+        item {
+            Text(
+                "High-OS Popup & Overlay Enforcement",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.padding(top = 4.dp)
+            )
+        }
+        item {
+            PolicyToggleCard(
+                title = "High-OS Enforcement Mode",
+                description = "Actively blocks popups, overlays, dialogs, and high-priority alerts from every selected system app (300ms rapid response).",
+                checked = highOsEnabled,
+                onCheckedChange = onToggleHighOs
+            )
+        }
+        item {
+            PolicyToggleCard(
+                title = "Block Small Popups & Dialogs (>=3%)",
+                description = "Lowers overlay detection from 45% to 3% screen area and dismisses AlertDialog/PopupWindow overlays from selected system apps.",
+                checked = blockSmallPopups,
+                onCheckedChange = onToggleBlockSmallPopups
+            )
+        }
+        item {
+            PolicyToggleCard(
+                title = "Escalate Persistent Popups to HOME",
+                description = "If a selected system app re-opens a popup after BACK within 2.5s, escalates automatically to GLOBAL_ACTION_HOME.",
+                checked = escalateHome,
+                onCheckedChange = onToggleEscalateHome
+            )
+        }
+        item {
+            PolicyToggleCard(
+                title = "Suppress All Alerts & Ongoing Snooze",
+                description = "Cancels all heads-up/high-priority notifications from blocked apps and snoozes stubborn ongoing system alerts for 1 hour.",
+                checked = suppressAllHeadsUp,
+                onCheckedChange = onToggleSuppressAllHeadsUp
+            )
+        }
+        item {
+            ServicePermissionCard(
+                title = "Unrestricted Battery (Doze Exempt)",
+                description = "Exempts AlertShield from Android Doze and Samsung Deep Sleep so enforcement stays active continuously.",
+                isEnabled = batteryUnrestricted,
+                onClick = onEnableBatteryUnrestricted
+            )
+        }
+        item {
+            PolicyToggleCard(
+                title = "Auto-Start on Boot & Update",
+                description = "Automatically restarts AlertStandbyService after reboot or app update via BootRestartReceiver.",
+                checked = bootAutoStart,
+                onCheckedChange = onToggleBootAutoStart
+            )
+        }
+        item {
+            val adbScript = remember(blockedPackages) {
+                PermissionAuditor.buildElevatedAdbCommands(context.packageName, blockedPackages)
+            }
+            OutlinedCard(modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Text("Optional Elevated ADB / Shizuku Commands", fontWeight = FontWeight.SemiBold)
+                    Text(
+                        "On non-rooted Android, apps cannot run privileged appops directly. Copy and run these via PC ADB or Shizuku for OS-level overlay/FSI lockdown on selected packages.",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        text = adbScript,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedButton(onClick = {
+                        clipboard.setText(androidx.compose.ui.text.AnnotatedString(adbScript))
+                        copiedAdb = true
+                    }) {
+                        Text(if (copiedAdb) "Copied Commands" else "Copy ADB Commands")
+                    }
                 }
             }
         }
@@ -410,7 +529,7 @@ fun ShieldDashboardTab(
         item {
             PolicyToggleCard(
                 title = "Persistent Standby Foreground Service",
-                description = "Keeps AlertStandbyService running with a wake lock and persistent notification so enforcement is never dropped when minimized in the background.",
+                description = "Keeps AlertStandbyService running with a wake lock, AlarmManager task-removed restart, and persistent notification.",
                 checked = standbyEnabled,
                 onCheckedChange = onToggleStandby
             )

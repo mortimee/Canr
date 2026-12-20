@@ -1,6 +1,7 @@
 export type AlertType =
   | 'Full-Screen Notification'
   | 'Fullscreen Overlay'
+  | 'System Popup / Dialog'
   | 'Screen Takeover'
   | 'Activity Spy Attempt';
 
@@ -61,6 +62,7 @@ export interface SimulationResult {
     | 'enable-access'
     | 'enable-antispy'
     | 'enable-standby'
+    | 'enable-highos'
     | 'block-app'
     | 'protected'
     | 'launcher';
@@ -84,6 +86,12 @@ export interface PersistedShieldState {
   antiSpyEnabled: boolean;
   hideFromRecentsEnabled: boolean;
   standbyEnabled: boolean;
+  highOsEnforcementEnabled: boolean;
+  blockSmallPopupsEnabled: boolean;
+  escalateHomeEnabled: boolean;
+  suppressAllHeadsUpEnabled: boolean;
+  bootAutoStartEnabled: boolean;
+  batteryUnrestrictedEnabled: boolean;
   ipPreference: 'dual' | 'ipv4' | 'ipv6';
   blockedPackages: string[];
   logs: BlockedEvent[];

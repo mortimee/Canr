@@ -27,6 +27,12 @@ export function getDefaultState(): PersistedShieldState {
     antiSpyEnabled: true,
     hideFromRecentsEnabled: true,
     standbyEnabled: true,
+    highOsEnforcementEnabled: true,
+    blockSmallPopupsEnabled: true,
+    escalateHomeEnabled: true,
+    suppressAllHeadsUpEnabled: true,
+    bootAutoStartEnabled: true,
+    batteryUnrestrictedEnabled: true,
     ipPreference: 'dual',
     blockedPackages: ['com.android.deviceservice', 'com.flashdeals.alerts'],
     logs: [
@@ -99,6 +105,30 @@ export function loadShieldState(): PersistedShieldState {
         typeof parsed.standbyEnabled === 'boolean'
           ? parsed.standbyEnabled
           : defaults.standbyEnabled,
+      highOsEnforcementEnabled:
+        typeof parsed.highOsEnforcementEnabled === 'boolean'
+          ? parsed.highOsEnforcementEnabled
+          : defaults.highOsEnforcementEnabled,
+      blockSmallPopupsEnabled:
+        typeof parsed.blockSmallPopupsEnabled === 'boolean'
+          ? parsed.blockSmallPopupsEnabled
+          : defaults.blockSmallPopupsEnabled,
+      escalateHomeEnabled:
+        typeof parsed.escalateHomeEnabled === 'boolean'
+          ? parsed.escalateHomeEnabled
+          : defaults.escalateHomeEnabled,
+      suppressAllHeadsUpEnabled:
+        typeof parsed.suppressAllHeadsUpEnabled === 'boolean'
+          ? parsed.suppressAllHeadsUpEnabled
+          : defaults.suppressAllHeadsUpEnabled,
+      bootAutoStartEnabled:
+        typeof parsed.bootAutoStartEnabled === 'boolean'
+          ? parsed.bootAutoStartEnabled
+          : defaults.bootAutoStartEnabled,
+      batteryUnrestrictedEnabled:
+        typeof parsed.batteryUnrestrictedEnabled === 'boolean'
+          ? parsed.batteryUnrestrictedEnabled
+          : defaults.batteryUnrestrictedEnabled,
       ipPreference:
         parsed.ipPreference === 'ipv4' || parsed.ipPreference === 'ipv6' || parsed.ipPreference === 'dual'
           ? parsed.ipPreference
@@ -166,6 +196,8 @@ export function defaultDetailForType(type: AlertType): string {
       return 'Hidden full-screen alert';
     case 'Fullscreen Overlay':
       return 'Dismissed floating overlay window';
+    case 'System Popup / Dialog':
+      return 'Dismissed system dialog/popup overlay (≥3% screen)';
     case 'Screen Takeover':
       return 'Blocked sudden fullscreen activity';
     case 'Activity Spy Attempt':
@@ -285,7 +317,9 @@ export function evaluateSimulatedAlert(params: {
   }
 
   if (
-    (type === 'Fullscreen Overlay' || type === 'Screen Takeover') &&
+    (type === 'Fullscreen Overlay' ||
+      type === 'Screen Takeover' ||
+      type === 'System Popup / Dialog') &&
     !state.accessGuardEnabled
   ) {
     return {
@@ -295,8 +329,23 @@ export function evaluateSimulatedAlert(params: {
       detail: normalizedDetail,
       fromLauncher,
       intercepted: false,
-      reason: 'Screen & Overlay Guard is turned off. Enable it to dismiss overlays and screen takeovers.',
+      reason: 'Screen & Overlay Guard is turned off. Enable it to dismiss overlays, system popups, and screen takeovers.',
       actionHint: 'enable-access',
+      timestamp,
+    };
+  }
+
+  if (type === 'System Popup / Dialog' && (!state.highOsEnforcementEnabled || !state.blockSmallPopupsEnabled)) {
+    return {
+      id,
+      app,
+      type,
+      detail: normalizedDetail,
+      fromLauncher,
+      intercepted: false,
+      reason:
+        'High-OS Enforcement Mode (and Small Popups & Dialogs >=3%) is disabled. Enable it to block small dialogs and system popup overlays from selected apps.',
+      actionHint: 'enable-highos',
       timestamp,
     };
   }
@@ -331,10 +380,12 @@ export function evaluateSimulatedAlert(params: {
 
   const interceptReason =
     type === 'Full-Screen Notification'
-      ? `AlertNotificationInterceptor cancelled the notification containing a fullScreenIntent (IPv4/IPv6: ${state.ipPreference.toUpperCase()}).`
-      : type === 'Fullscreen Overlay'
-        ? `AlertGuardAccessibilityService detected a TYPE_SYSTEM overlay covering ≥45% of the display and triggered BACK (IPv4/IPv6: ${state.ipPreference.toUpperCase()}).`
-        : `AlertGuardAccessibilityService detected an unexpected fullscreen activity takeover and triggered BACK (IPv4/IPv6: ${state.ipPreference.toUpperCase()}).`;
+      ? `AlertNotificationInterceptor ${state.suppressAllHeadsUpEnabled && state.highOsEnforcementEnabled ? 'cancelled the alert (and snoozes stubborn ongoing alerts for 1h)' : 'cancelled the notification containing a fullScreenIntent'} (IPv4/IPv6: ${state.ipPreference.toUpperCase()}).`
+      : type === 'System Popup / Dialog'
+        ? `High-OS Accessibility Guard dismissed the dialog/popup overlay (≥3% screen, 300ms response)${state.escalateHomeEnabled ? ' and escalates to GLOBAL_ACTION_HOME if it reappears within 2.5s' : ''}.`
+        : type === 'Fullscreen Overlay'
+          ? `AlertGuardAccessibilityService detected a floating overlay window from a blocked package and triggered ${state.highOsEnforcementEnabled && state.escalateHomeEnabled ? 'BACK (escalating to HOME if persistent)' : 'BACK'} (IPv4/IPv6: ${state.ipPreference.toUpperCase()}).`
+          : `AlertGuardAccessibilityService detected an unexpected fullscreen activity takeover and triggered BACK (IPv4/IPv6: ${state.ipPreference.toUpperCase()}).`;
 
   return {
     id,

@@ -39,6 +39,11 @@ object RuleRepository {
     private const val KEY_HIDE_RECENTS_ENABLED = "hide_recents_enabled"
     private const val KEY_STANDBY_ENABLED = "standby_enabled"
     private const val KEY_IP_PREFERENCE = "ip_preference"
+    private const val KEY_HIGH_OS_ENFORCEMENT = "high_os_enforcement_enabled"
+    private const val KEY_BLOCK_SMALL_POPUPS = "block_small_popups_enabled"
+    private const val KEY_ESCALATE_HOME = "escalate_home_enabled"
+    private const val KEY_SUPPRESS_ALL_HEADSUP = "suppress_all_headsup_enabled"
+    private const val KEY_BOOT_AUTO_START = "boot_auto_start_enabled"
     private const val KEY_BLOCKED_PACKAGES = "blocked_packages"
     private const val KEY_LOGS = "blocked_logs"
     private const val KEY_CUSTOM_APPS = "custom_apps"
@@ -76,6 +81,21 @@ object RuleRepository {
     private val _ipPreference = MutableStateFlow("dual")
     val ipPreference: StateFlow<String> = _ipPreference.asStateFlow()
 
+    private val _highOsEnforcementEnabled = MutableStateFlow(true)
+    val highOsEnforcementEnabled: StateFlow<Boolean> = _highOsEnforcementEnabled.asStateFlow()
+
+    private val _blockSmallPopupsEnabled = MutableStateFlow(true)
+    val blockSmallPopupsEnabled: StateFlow<Boolean> = _blockSmallPopupsEnabled.asStateFlow()
+
+    private val _escalateHomeEnabled = MutableStateFlow(true)
+    val escalateHomeEnabled: StateFlow<Boolean> = _escalateHomeEnabled.asStateFlow()
+
+    private val _suppressAllHeadsUpEnabled = MutableStateFlow(true)
+    val suppressAllHeadsUpEnabled: StateFlow<Boolean> = _suppressAllHeadsUpEnabled.asStateFlow()
+
+    private val _bootAutoStartEnabled = MutableStateFlow(true)
+    val bootAutoStartEnabled: StateFlow<Boolean> = _bootAutoStartEnabled.asStateFlow()
+
     private val _blockedPackages = MutableStateFlow<Set<String>>(emptySet())
     val blockedPackages: StateFlow<Set<String>> = _blockedPackages.asStateFlow()
 
@@ -97,6 +117,11 @@ object RuleRepository {
         _hideFromRecentsEnabled.value = prefs.getBoolean(KEY_HIDE_RECENTS_ENABLED, true)
         _standbyEnabled.value = prefs.getBoolean(KEY_STANDBY_ENABLED, true)
         _ipPreference.value = prefs.getString(KEY_IP_PREFERENCE, "dual") ?: "dual"
+        _highOsEnforcementEnabled.value = prefs.getBoolean(KEY_HIGH_OS_ENFORCEMENT, true)
+        _blockSmallPopupsEnabled.value = prefs.getBoolean(KEY_BLOCK_SMALL_POPUPS, true)
+        _escalateHomeEnabled.value = prefs.getBoolean(KEY_ESCALATE_HOME, true)
+        _suppressAllHeadsUpEnabled.value = prefs.getBoolean(KEY_SUPPRESS_ALL_HEADSUP, true)
+        _bootAutoStartEnabled.value = prefs.getBoolean(KEY_BOOT_AUTO_START, true)
         _blockedPackages.value =
             prefs.getStringSet(KEY_BLOCKED_PACKAGES, defaultBlockedPackages)?.toSet()
                 ?: defaultBlockedPackages
@@ -145,6 +170,41 @@ object RuleRepository {
         _ipPreference.value = preference
         context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .edit().putString(KEY_IP_PREFERENCE, preference).apply()
+    }
+
+    fun setHighOsEnforcementEnabled(context: Context, enabled: Boolean) {
+        init(context)
+        _highOsEnforcementEnabled.value = enabled
+        context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit().putBoolean(KEY_HIGH_OS_ENFORCEMENT, enabled).apply()
+    }
+
+    fun setBlockSmallPopupsEnabled(context: Context, enabled: Boolean) {
+        init(context)
+        _blockSmallPopupsEnabled.value = enabled
+        context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit().putBoolean(KEY_BLOCK_SMALL_POPUPS, enabled).apply()
+    }
+
+    fun setEscalateHomeEnabled(context: Context, enabled: Boolean) {
+        init(context)
+        _escalateHomeEnabled.value = enabled
+        context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit().putBoolean(KEY_ESCALATE_HOME, enabled).apply()
+    }
+
+    fun setSuppressAllHeadsUpEnabled(context: Context, enabled: Boolean) {
+        init(context)
+        _suppressAllHeadsUpEnabled.value = enabled
+        context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit().putBoolean(KEY_SUPPRESS_ALL_HEADSUP, enabled).apply()
+    }
+
+    fun setBootAutoStartEnabled(context: Context, enabled: Boolean) {
+        init(context)
+        _bootAutoStartEnabled.value = enabled
+        context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit().putBoolean(KEY_BOOT_AUTO_START, enabled).apply()
     }
 
     fun isReadOnlyKernelPackage(packageName: String): Boolean {

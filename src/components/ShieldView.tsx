@@ -10,6 +10,9 @@ import {
   Layers,
   EyeOff,
   Zap,
+  Copy,
+  Check,
+  Terminal,
 } from 'lucide-react';
 import { AlertType, AuditedApp, BlockedEvent, GuardSetupId } from '../types';
 import { formatTime } from '../data/appsCatalog';
@@ -26,6 +29,12 @@ interface ShieldViewProps {
   antiSpyEnabled: boolean;
   hideFromRecentsEnabled: boolean;
   standbyEnabled: boolean;
+  highOsEnforcementEnabled: boolean;
+  blockSmallPopupsEnabled: boolean;
+  escalateHomeEnabled: boolean;
+  suppressAllHeadsUpEnabled: boolean;
+  bootAutoStartEnabled: boolean;
+  batteryUnrestrictedEnabled: boolean;
   ipPreference: 'dual' | 'ipv4' | 'ipv6';
   blockedPackages: string[];
   logs: BlockedEvent[];
@@ -34,7 +43,17 @@ interface ShieldViewProps {
   onOpenGuardSetup: (guard: GuardSetupId) => void;
   onToggleGuard: (guard: GuardSetupId, enabled: boolean) => void;
   onTogglePolicy: (
-    policy: 'lockScreen' | 'antiSpy' | 'hideRecents' | 'standby',
+    policy:
+      | 'lockScreen'
+      | 'antiSpy'
+      | 'hideRecents'
+      | 'standby'
+      | 'highOs'
+      | 'blockSmallPopups'
+      | 'escalateHome'
+      | 'suppressAllHeadsUp'
+      | 'bootAutoStart'
+      | 'batteryUnrestricted',
     enabled: boolean,
   ) => void;
   onSelectIpPreference: (pref: 'dual' | 'ipv4' | 'ipv6') => void;
@@ -49,6 +68,7 @@ interface ShieldViewProps {
 
 const ALERT_TYPES: AlertType[] = [
   'Full-Screen Notification',
+  'System Popup / Dialog',
   'Fullscreen Overlay',
   'Screen Takeover',
   'Activity Spy Attempt',
@@ -65,6 +85,12 @@ export function ShieldView({
   antiSpyEnabled,
   hideFromRecentsEnabled,
   standbyEnabled,
+  highOsEnforcementEnabled,
+  blockSmallPopupsEnabled,
+  escalateHomeEnabled,
+  suppressAllHeadsUpEnabled,
+  bootAutoStartEnabled,
+  batteryUnrestrictedEnabled,
   ipPreference,
   blockedPackages,
   logs,
@@ -78,15 +104,41 @@ export function ShieldView({
   onNavigateTab,
 }: ShieldViewProps) {
   const defaultApp =
-    apps.find((a) => a.packageName === 'com.android.deviceservice') ?? apps[0];
+    apps.find((a) => a.packageName === 'com.samsung.android.kgclient') ??
+    apps.find((a) => a.packageName === 'com.android.deviceservice') ??
+    apps[0];
 
   const [simPackage, setSimPackage] = useState(defaultApp?.packageName ?? '');
-  const [simType, setSimType] = useState<AlertType>('Full-Screen Notification');
+  const [simType, setSimType] = useState<AlertType>('System Popup / Dialog');
   const [simDetail, setSimDetail] = useState('');
   const [fromLauncher, setFromLauncher] = useState(false);
+  const [copiedAdb, setCopiedAdb] = useState(false);
+
+  const adbCommands = [
+    'adb shell dumpsys deviceidle whitelist +com.example.alertshield',
+    ...blockedPackages
+      .filter((pkg) => !pkg.startsWith('kernel:'))
+      .sort()
+      .flatMap((pkg) => [
+        `adb shell appops set ${pkg} SYSTEM_ALERT_WINDOW ignore`,
+        `adb shell appops set ${pkg} USE_FULL_SCREEN_INTENT deny`,
+        `adb shell cmd appops set ${pkg} POST_NOTIFICATION ignore`,
+      ]),
+  ].join('\n');
+
+  const handleCopyAdb = async () => {
+    try {
+      await navigator.clipboard.writeText(adbCommands);
+      setCopiedAdb(true);
+      window.setTimeout(() => setCopiedAdb(false), 1800);
+    } catch {
+      // Clipboard may be restricted in iframe context
+    }
+  };
 
   const allGuardsActive = notifGuardEnabled && accessGuardEnabled;
-  const fullyProtected = shieldEnabled && allGuardsActive && standbyEnabled;
+  const fullyProtected =
+    shieldEnabled && allGuardsActive && standbyEnabled && highOsEnforcementEnabled;
 
   const missingGuards = [
     !notifGuardEnabled ? 'Notification Guard' : null,
@@ -186,6 +238,100 @@ export function ShieldView({
       <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:items-start">
         {/* Left: Standby & Background, IP Preferences, Guards, System Capabilities, Privacy, Logs */}
         <div className="space-y-8 lg:col-span-7">
+          {/* High-OS Popup & Overlay Enforcement */}
+          <section>
+            <div className="mb-3 flex items-baseline justify-between">
+              <h3 className="text-base font-semibold text-slate-900">
+                High-OS Popup &amp; Overlay Enforcement
+              </h3>
+              <span className="text-xs text-slate-500 tabular-nums">
+                {highOsEnforcementEnabled ? 'Active (300ms rapid guard)' : 'Standard'}
+              </span>
+            </div>
+
+            <div className="divide-y divide-slate-200 rounded-xl border border-slate-200 bg-white">
+              <PolicyRow
+                title="High-OS Enforcement Mode"
+                description="Aggressively intercepts popups, overlays, dialogs, and high-priority alerts from every selected system app."
+                symbol="AlertGuardAccessibilityService · 300ms cooldown"
+                checked={highOsEnforcementEnabled}
+                onChange={(val) => onTogglePolicy('highOs', val)}
+              />
+              <PolicyRow
+                title="Block Small Popups & Dialogs (≥3%)"
+                description="Lowers overlay threshold from 45% to 3% screen area and closes AlertDialog / PopupWindow overlays from blocked system apps."
+                symbol="TYPE_SYSTEM · TYPE_APPLICATION · Dialog/Popup match"
+                checked={blockSmallPopupsEnabled}
+                onChange={(val) => onTogglePolicy('blockSmallPopups', val)}
+              />
+              <PolicyRow
+                title="Escalate Persistent Popups to HOME"
+                description="If a blocked system app re-opens a popup within 2.5s after BACK, escalates automatically to GLOBAL_ACTION_HOME."
+                symbol="GLOBAL_ACTION_BACK → GLOBAL_ACTION_HOME"
+                checked={escalateHomeEnabled}
+                onChange={(val) => onTogglePolicy('escalateHome', val)}
+              />
+              <PolicyRow
+                title="Suppress All Alerts & Ongoing Snooze"
+                description="Cancels all heads-up/high-priority alerts from blocked apps and snoozes stubborn ongoing system alerts for 1 hour."
+                symbol="cancelNotification · snoozeNotification(1h)"
+                checked={suppressAllHeadsUpEnabled}
+                onChange={(val) => onTogglePolicy('suppressAllHeadsUp', val)}
+              />
+              <PolicyRow
+                title="Unrestricted Battery (Doze Exempt)"
+                description="Exempts AlertShield from Android Doze and Samsung Deep Sleep so background enforcement never stops."
+                symbol="REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"
+                checked={batteryUnrestrictedEnabled}
+                onChange={(val) => onTogglePolicy('batteryUnrestricted', val)}
+              />
+              <PolicyRow
+                title="Auto-Start on Boot & Update"
+                description="Automatically restarts AlertStandbyService after device reboot or app update."
+                symbol="BootRestartReceiver · LOCKED_BOOT_COMPLETED"
+                checked={bootAutoStartEnabled}
+                onChange={(val) => onTogglePolicy('bootAutoStart', val)}
+              />
+            </div>
+
+            {/* Optional Elevated ADB / Shizuku Lockdown */}
+            <div className="mt-4 rounded-xl border border-slate-200 bg-white p-5">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2">
+                    <Terminal className="h-4 w-4 text-teal-700 shrink-0" />
+                    <h4 className="text-sm font-semibold text-slate-900">
+                      Elevated OS Lockdown (Optional ADB / Shizuku)
+                    </h4>
+                  </div>
+                  <p className="mt-1 text-xs text-slate-600">
+                    On non-rooted Android, standard apps cannot execute privileged <span className="font-mono">appops</span> commands directly. Run these commands once via PC ADB or Shizuku to enforce OS-level overlay, FSI, and notification denial on your currently blocked packages.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleCopyAdb}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 whitespace-nowrap shrink-0"
+                >
+                  {copiedAdb ? (
+                    <>
+                      <Check className="h-3.5 w-3.5 text-teal-700" />
+                      Copied
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="h-3.5 w-3.5" />
+                      Copy ADB Commands
+                    </>
+                  )}
+                </button>
+              </div>
+              <pre className="mt-3 max-h-40 overflow-auto rounded-lg border border-slate-200 bg-slate-950 p-3 font-mono text-[11px] leading-relaxed text-slate-100">
+                {adbCommands}
+              </pre>
+            </div>
+          </section>
+
           {/* Standby & Background Enforcement */}
           <section>
             <div className="mb-3 flex items-baseline justify-between">
@@ -200,8 +346,8 @@ export function ShieldView({
             <div className="divide-y divide-slate-200 rounded-xl border border-slate-200 bg-white">
               <PolicyRow
                 title="Persistent Standby Foreground Service"
-                description="Keeps AlertStandbyService running with a wake lock and persistent notification so enforcement and rule interception are never removed or dozed when minimized in the background."
-                symbol="AlertStandbyService · START_STICKY · PARTIAL_WAKE_LOCK"
+                description="Keeps AlertStandbyService running with a wake lock, AlarmManager task-removed restart, and persistent notification so enforcement is never dropped in the background."
+                symbol="AlertStandbyService · START_STICKY · onTaskRemoved · PARTIAL_WAKE_LOCK"
                 checked={standbyEnabled}
                 onChange={(val) => onTogglePolicy('standby', val)}
               />
