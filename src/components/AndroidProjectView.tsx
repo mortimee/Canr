@@ -84,14 +84,12 @@ export function AndroidProjectView() {
               Complete Android Studio Project
             </h3>
             <p className="mt-1 text-sm text-slate-700 max-w-2xl">
-              Download the rebuilt v1.1 native Kotlin &amp; Compose project with screen activity control,{' '}
+              Download the rebuilt v1.2 native Kotlin &amp; Compose project with persistent standby enforcement, 120Hz refresh rate, IPv4/IPv6 preference controls, all system apps listed, screen activity control,{' '}
               <span className="font-mono text-xs text-slate-900">SYSTEM_ALERT_WINDOW</span>,{' '}
-              <span className="font-mono text-xs text-slate-900">WRITE_SETTINGS</span>, lock-screen launch, and Anti-Spy hardening ({' '}
-              <span className="font-mono text-xs text-slate-900">FLAG_SECURE</span>,{' '}
-              <span className="font-mono text-xs text-slate-900">HIDE_OVERLAY_WINDOWS</span>, and backup exclusion).
+              <span className="font-mono text-xs text-slate-900">WRITE_SETTINGS</span>, lock-screen launch, and Anti-Spy hardening.
             </p>
             <p className="mt-2 text-xs text-slate-600 tabular-nums">
-              {ANDROID_PROJECT_FILES.length} files · v1.1 · Min SDK 26 · Target SDK 35 · Gradle 8.9
+              {ANDROID_PROJECT_FILES.length} files · v1.2 · Min SDK 26 · Target SDK 35 · Gradle 8.9
             </p>
           </div>
 

@@ -37,7 +37,7 @@ export function AppsView({
   onRemoveCustomApp,
 }: AppsViewProps) {
   const [query, setQuery] = useState('');
-  const [filter, setFilter] = useState<AppFilter>('flagged');
+  const [filter, setFilter] = useState<AppFilter>('all');
 
   const sortedApps = useMemo(() => sortAuditedApps(apps), [apps]);
 

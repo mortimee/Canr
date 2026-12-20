@@ -7,9 +7,11 @@ import android.os.Bundle
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Apps
@@ -70,6 +72,8 @@ class MainActivity : ComponentActivity() {
             LaunchedEffect(standbyEnabled) {
                 if (standbyEnabled) {
                     AlertStandbyService.startStandby(this@MainActivity)
+                } else {
+                    AlertStandbyService.stopStandby(this@MainActivity)
                 }
             }
 
@@ -77,6 +81,11 @@ class MainActivity : ComponentActivity() {
                 AlertShieldApp()
             }
         }
+    }
+
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        applyHighRefreshRate()
     }
 
     private fun applyHighRefreshRate() {
@@ -251,7 +260,11 @@ fun AlertShieldApp() {
                     onToggleHideRecents = { RuleRepository.setHideFromRecentsEnabled(context, it) },
                     onToggleStandby = {
                         RuleRepository.setStandbyEnabled(context, it)
-                        if (it) AlertStandbyService.startStandby(context)
+                        if (it) {
+                            AlertStandbyService.startStandby(context)
+                        } else {
+                            AlertStandbyService.stopStandby(context)
+                        }
                     },
                     onSelectIpPreference = { RuleRepository.setIpPreference(context, it) }
                 )
@@ -418,13 +431,15 @@ fun ShieldDashboardTab(
                     Text("Choose IP version preference for network auditing and socket rules.", style = MaterialTheme.typography.bodySmall)
                     Spacer(Modifier.height(12.dp))
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         FilterChip(
                             selected = ipPreference == "dual",
                             onClick = { onSelectIpPreference("dual") },
-                            label = { Text("Dual-Stack (IPv4+IPv6)") }
+                            label = { Text("Dual-Stack") }
                         )
                         FilterChip(
                             selected = ipPreference == "ipv4",
@@ -644,15 +659,24 @@ fun AppAuditTab(
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
+                                val isProtected = app.packageName in RuleRepository.protectedPackages
                                 if (app.isCustom) {
                                     IconButton(onClick = { onRemoveCustom(app.packageName) }) {
                                         Icon(Icons.Default.Delete, contentDescription = "Remove app")
                                     }
                                 }
-                                Switch(
-                                    checked = isBlocked,
-                                    onCheckedChange = { onToggleBlock(app.packageName) }
-                                )
+                                if (isProtected) {
+                                    Text(
+                                        "Protected",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                } else {
+                                    Switch(
+                                        checked = isBlocked,
+                                        onCheckedChange = { onToggleBlock(app.packageName) }
+                                    )
+                                }
                             }
                             if (app.requestsFullScreenIntent || app.requestsOverlay) {
                                 Spacer(Modifier.height(8.dp))

@@ -14,6 +14,7 @@ import android.os.PowerManager
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import com.example.alertshield.MainActivity
+import com.example.alertshield.R
 import com.example.alertshield.data.RuleRepository
 
 class AlertStandbyService : Service() {
@@ -24,11 +25,23 @@ class AlertStandbyService : Service() {
         private const val NOTIF_ID = 1001
 
         fun startStandby(context: Context) {
-            val intent = Intent(context, AlertStandbyService::class.java)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                context.startForegroundService(intent)
-            } else {
-                context.startService(intent)
+            try {
+                val intent = Intent(context, AlertStandbyService::class.java)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    context.startForegroundService(intent)
+                } else {
+                    context.startService(intent)
+                }
+            } catch (_: Exception) {
+                // Ignore ForegroundServiceStartNotAllowedException on restricted backgrounds
+            }
+        }
+
+        fun stopStandby(context: Context) {
+            try {
+                context.stopService(Intent(context, AlertStandbyService::class.java))
+            } catch (_: Exception) {
+                // Ignore if service is not running
             }
         }
     }
@@ -51,6 +64,10 @@ class AlertStandbyService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (!RuleRepository.standbyEnabled.value) {
+            stopSelf()
+            return START_NOT_STICKY
+        }
         return START_STICKY
     }
 
@@ -58,21 +75,24 @@ class AlertStandbyService : Service() {
 
     private fun acquireWakeLock() {
         try {
+            if (wakeLock?.isHeld == true) return
             val powerManager = getSystemService(POWER_SERVICE) as? PowerManager
             wakeLock = powerManager?.newWakeLock(
                 PowerManager.PARTIAL_WAKE_LOCK,
                 "AlertShield::StandbyWakeLock"
-            ).apply {
-                this?.acquire(12 * 60 * 60 * 1000L)
+            )?.apply {
+                setReferenceCounted(false)
+                acquire(12 * 60 * 60 * 1000L)
             }
-        } catch (_: Exception) {}
+        } catch (_: Exception) {
+        }
     }
 
     private fun createNotification(): Notification {
         val channelId = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             createNotificationChannel()
         } else {
-            ""
+            CHANNEL_ID
         }
 
         val pendingIntent = PendingIntent.getActivity(
@@ -86,8 +106,8 @@ class AlertStandbyService : Service() {
 
         return NotificationCompat.Builder(this, channelId)
             .setContentTitle("AlertShield Standby Active")
-            .setContentText("Enforcing background guard, anti-spy, 120Hz render, and IP policy without interruption.")
-            .setSmallIcon(android.R.drawable.ic_menu_shield)
+            .setContentText("Enforcing background guard, anti-spy, 120Hz render, and IP policy.")
+            .setSmallIcon(R.drawable.ic_stat_shield)
             .setContentIntent(pendingIntent)
             .setOngoing(true)
             .setPriority(NotificationCompat.PRIORITY_LOW)
@@ -111,8 +131,11 @@ class AlertStandbyService : Service() {
 
     override fun onDestroy() {
         try {
-            wakeLock?.release()
-        } catch (_: Exception) {}
+            if (wakeLock?.isHeld == true) {
+                wakeLock?.release()
+            }
+        } catch (_: Exception) {
+        }
         super.onDestroy()
     }
 }
