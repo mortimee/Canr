@@ -69,12 +69,22 @@ jobs:
           distribution: temurin
           java-version: '17'
 
+      - name: Install System Gradle
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gradle
+
       - name: Configure Android SDK 35
         run: |
+          if [ ! -d "AlertShield" ]; then
+            echo "Error: AlertShield folder not found in repository root."
+            ls -la
+            exit 1
+          fi
           SDK_DIR="\${ANDROID_HOME:-/usr/local/lib/android/sdk}"
           echo "ANDROID_HOME=$SDK_DIR" >> "$GITHUB_ENV"
           echo "ANDROID_SDK_ROOT=$SDK_DIR" >> "$GITHUB_ENV"
-          echo "sdk.dir=$SDK_DIR" > local.properties
+          echo "sdk.dir=$SDK_DIR" > AlertShield/local.properties
           SDKMANAGER="$SDK_DIR/cmdline-tools/latest/bin/sdkmanager"
           if [ ! -x "$SDKMANAGER" ]; then
             mkdir -p "$SDK_DIR/cmdline-tools"
@@ -89,19 +99,20 @@ jobs:
           set -o pipefail
           "$SDKMANAGER" "platform-tools" "platforms;android-35" "build-tools;35.0.0"
 
-      - name: Set up Gradle 8.9
-        uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.9'
-
-      - name: Build Debug APK
-        run: gradle assembleDebug --no-daemon --stacktrace
+      - name: Build Debug APK with Gradle Wrapper
+        working-directory: AlertShield
+        run: |
+          if [ ! -f "gradlew" ]; then
+            gradle wrapper --gradle-version 8.9
+          fi
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon --stacktrace
 
       - name: Upload Debug APK
         uses: actions/upload-artifact@v4
         with:
           name: AlertShield-debug-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+          path: AlertShield/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
 `,
   },
