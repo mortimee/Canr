@@ -5,11 +5,14 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
+import android.content.Context
 import android.content.Intent
+import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
 import androidx.core.app.NotificationCompat
+import androidx.core.app.ServiceCompat
 import com.example.alertshield.MainActivity
 import com.example.alertshield.data.RuleRepository
 
@@ -20,7 +23,7 @@ class AlertStandbyService : Service() {
         private const val CHANNEL_ID = "alert_shield_standby_channel"
         private const val NOTIF_ID = 1001
 
-        fun startStandby(context: android.content.Context) {
+        fun startStandby(context: Context) {
             val intent = Intent(context, AlertStandbyService::class.java)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 context.startForegroundService(intent)
@@ -34,7 +37,17 @@ class AlertStandbyService : Service() {
         super.onCreate()
         RuleRepository.init(this)
         acquireWakeLock()
-        startForeground(NOTIF_ID, createNotification())
+        val notif = createNotification()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            ServiceCompat.startForeground(
+                this,
+                NOTIF_ID,
+                notif,
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
+            )
+        } else {
+            startForeground(NOTIF_ID, notif)
+        }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {

@@ -51,21 +51,22 @@ object PermissionAuditor {
 
         val discovered = packages.mapNotNull { pkgInfo ->
             val pkgName = pkgInfo.packageName
-            if (pkgName == context.packageName || pkgName in RuleRepository.protectedPackages) {
+            if (pkgName == context.packageName) {
                 return@mapNotNull null
             }
             val requested = pkgInfo.requestedPermissions ?: emptyArray()
             val hasFsi = Manifest.permission.USE_FULL_SCREEN_INTENT in requested
             val hasOverlay = Manifest.permission.SYSTEM_ALERT_WINDOW in requested
             val appInfo = pkgInfo.applicationInfo ?: return@mapNotNull null
-            val isSystem = (appInfo.flags and ApplicationInfo.FLAG_SYSTEM) != 0
+            val isSystem = (appInfo.flags and ApplicationInfo.FLAG_SYSTEM) != 0 ||
+                (appInfo.flags and ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) != 0
             val label = pm.getApplicationLabel(appInfo).toString()
 
             AuditedApp(
                 packageName = pkgName,
-                appName = label,
+                appName = if (label.isNotBlank()) label else pkgName,
                 requestsFullScreenIntent = hasFsi,
-                requestsOverlay = hasOverlay,
+                requestsOverlay = hasOverlay || isSystem,
                 isSystemApp = isSystem
             )
         }.associateBy { it.packageName }.toMutableMap()
@@ -75,7 +76,7 @@ object PermissionAuditor {
         }
 
         customApps.forEach { entry ->
-            if (entry.packageName !in discovered && entry.packageName !in RuleRepository.protectedPackages) {
+            if (entry.packageName !in discovered) {
                 discovered[entry.packageName] = AuditedApp(
                     packageName = entry.packageName,
                     appName = entry.appName,
@@ -88,8 +89,8 @@ object PermissionAuditor {
         }
 
         return discovered.values.sortedWith(
-            compareByDescending<AuditedApp> { it.requestsFullScreenIntent || it.requestsOverlay }
-                .thenBy { it.isSystemApp }
+            compareByDescending<AuditedApp> { it.isSystemApp }
+                .thenByDescending { it.requestsFullScreenIntent || it.requestsOverlay }
                 .thenBy { it.appName.lowercase() }
         )
     }

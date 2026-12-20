@@ -27,6 +27,7 @@ import { AddAppModal } from './components/AddAppModal';
 import { GuardSetupModal } from './components/GuardSetupModal';
 import { SimulationOverlay } from './components/SimulationOverlay';
 import { ToggleSwitch } from './components/ToggleSwitch';
+import { PWAInstallButton } from './components/PWAInstallButton';
 
 export default function App() {
   const [state, setState] = useState<PersistedShieldState>(() => loadShieldState());
@@ -236,7 +237,8 @@ export default function App() {
           </nav>
         </div>
 
-        <div className="border-t border-slate-200 p-5">
+        <div className="border-t border-slate-200 p-5 space-y-3">
+          <PWAInstallButton variant="sidebar" />
           <div className="flex items-center justify-between gap-3">
             <div>
               <div className="text-xs font-semibold text-slate-900">
@@ -268,7 +270,8 @@ export default function App() {
             </h1>
           </div>
 
-          <div className="flex items-center gap-3 shrink-0">
+          <div className="flex items-center gap-2.5 shrink-0">
+            <PWAInstallButton variant="header" />
             <div className="lg:hidden">
               <ToggleSwitch
                 checked={state.shieldEnabled}

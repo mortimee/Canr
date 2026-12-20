@@ -72,18 +72,14 @@ jobs:
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
 
+      - name: Set up Gradle 8.9
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
       - name: Build Debug APK
         working-directory: AlertShield
-        run: |
-          if [ ! -f "gradlew" ]; then
-            gradle wrapper --gradle-version 8.9 || true
-          fi
-          chmod +x gradlew || true
-          if [ -f "./gradlew" ]; then
-            ./gradlew assembleDebug --no-daemon --stacktrace
-          else
-            gradle assembleDebug --no-daemon --stacktrace
-          fi
+        run: gradle assembleDebug --no-daemon --stacktrace
 
       - name: Upload Debug APK
         uses: actions/upload-artifact@v4
@@ -275,7 +271,11 @@ dependencies {
             android:name=".service.AlertStandbyService"
             android:enabled="true"
             android:exported="false"
-            android:foregroundServiceType="specialUse" />
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Enforce alert shield background protection" />
+        </service>
 
         <service
             android:name=".service.AlertNotificationInterceptor"
@@ -745,21 +745,22 @@ object PermissionAuditor {
 
         val discovered = packages.mapNotNull { pkgInfo ->
             val pkgName = pkgInfo.packageName
-            if (pkgName == context.packageName || pkgName in RuleRepository.protectedPackages) {
+            if (pkgName == context.packageName) {
                 return@mapNotNull null
             }
             val requested = pkgInfo.requestedPermissions ?: emptyArray()
             val hasFsi = Manifest.permission.USE_FULL_SCREEN_INTENT in requested
             val hasOverlay = Manifest.permission.SYSTEM_ALERT_WINDOW in requested
             val appInfo = pkgInfo.applicationInfo ?: return@mapNotNull null
-            val isSystem = (appInfo.flags and ApplicationInfo.FLAG_SYSTEM) != 0
+            val isSystem = (appInfo.flags and ApplicationInfo.FLAG_SYSTEM) != 0 ||
+                (appInfo.flags and ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) != 0
             val label = pm.getApplicationLabel(appInfo).toString()
 
             AuditedApp(
                 packageName = pkgName,
-                appName = label,
+                appName = if (label.isNotBlank()) label else pkgName,
                 requestsFullScreenIntent = hasFsi,
-                requestsOverlay = hasOverlay,
+                requestsOverlay = hasOverlay || isSystem,
                 isSystemApp = isSystem
             )
         }.associateBy { it.packageName }.toMutableMap()
@@ -769,7 +770,7 @@ object PermissionAuditor {
         }
 
         customApps.forEach { entry ->
-            if (entry.packageName !in discovered && entry.packageName !in RuleRepository.protectedPackages) {
+            if (entry.packageName !in discovered) {
                 discovered[entry.packageName] = AuditedApp(
                     packageName = entry.packageName,
                     appName = entry.appName,
@@ -782,8 +783,8 @@ object PermissionAuditor {
         }
 
         return discovered.values.sortedWith(
-            compareByDescending<AuditedApp> { it.requestsFullScreenIntent || it.requestsOverlay }
-                .thenBy { it.isSystemApp }
+            compareByDescending<AuditedApp> { it.isSystemApp }
+                .thenByDescending { it.requestsFullScreenIntent || it.requestsOverlay }
                 .thenBy { it.appName.lowercase() }
         )
     }
@@ -947,11 +948,14 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
+import android.content.Context
 import android.content.Intent
+import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
 import androidx.core.app.NotificationCompat
+import androidx.core.app.ServiceCompat
 import com.example.alertshield.MainActivity
 import com.example.alertshield.data.RuleRepository
 
@@ -962,7 +966,7 @@ class AlertStandbyService : Service() {
         private const val CHANNEL_ID = "alert_shield_standby_channel"
         private const val NOTIF_ID = 1001
 
-        fun startStandby(context: android.content.Context) {
+        fun startStandby(context: Context) {
             val intent = Intent(context, AlertStandbyService::class.java)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 context.startForegroundService(intent)
@@ -976,7 +980,17 @@ class AlertStandbyService : Service() {
         super.onCreate()
         RuleRepository.init(this)
         acquireWakeLock()
-        startForeground(NOTIF_ID, createNotification())
+        val notif = createNotification()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            ServiceCompat.startForeground(
+                this,
+                NOTIF_ID,
+                notif,
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
+            )
+        } else {
+            startForeground(NOTIF_ID, notif)
+        }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
